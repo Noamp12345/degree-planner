@@ -1103,7 +1103,7 @@ window.__pl={get P(){return P},suggest,problems,buckets,gradeAvg,records,syncFor
 #mnav{display:flex;gap:8px;max-width:1440px;margin:12px auto 0;padding:0 20px}
 #mnav button{font-weight:700;cursor:pointer;padding:7px 18px}#mnav button i{display:none}#mnav button.on{background:var(--ink);color:var(--bg)}
 #mnav em{font-style:normal;background:var(--req);color:#fff;border-radius:10px;font-size:11px;padding:0 7px;margin-inline-start:6px}#mnav em:empty{display:none}
-#plan[data-view=sems] .mg:not(.mg-sems),#plan[data-view=plan] .mg:not(.mg-plan),#plan[data-view=req] .mg:not(.mg-req),#plan[data-view=set] .mg:not(.mg-set){display:none!important}
+#plan[data-view=sems] .mg:not(.mg-sems),#plan[data-view=plan] .mg:not(.mg-plan),#plan[data-view=req] .mg:not(.mg-req),#plan[data-view=set] .mg:not(.mg-set),#plan[data-view=tt]>:not(.mg-tt):not(style){display:none!important}
 body.semfull #mnav,body:has(#plan.noprog) #mnav{display:none!important}
 @media (max-width:700px),(pointer:coarse) and (max-height:500px){
  body{padding-bottom:calc(68px + env(safe-area-inset-bottom));font-size:15px}
@@ -1265,7 +1265,7 @@ $('#yb').addEventListener('change',()=>{$('#progbox').open=true});
 table();tracks();
 })();
 </script>
-<nav id="mnav"><button data-m="sems"><i>📚</i>סמסטרים<em id="npend"></em></button><button data-m="plan"><i>✨</i>סימולציית תכנון</button><button data-m="req"><i>✅</i>דרישות</button><button data-m="map"><i>🗺️</i>מפה</button><button data-m="set"><i>⚙️</i>הגדרות</button></nav>
+<nav id="mnav"><button data-m="sems"><i>📚</i>סמסטרים<em id="npend"></em></button><button data-m="plan"><i>✨</i>סימולציית תכנון</button><button data-m="tt" hidden><i>🗓️</i>מערכת שעות</button><button data-m="req"><i>✅</i>דרישות</button><button data-m="map"><i>🗺️</i>מפה</button><button data-m="set"><i>⚙️</i>הגדרות</button></nav>
 <script>
 /* the planner split into tabs: a bar at the top on a computer, at the bottom on a phone */
 (()=>{const $=s=>document.querySelector(s),plan=$('#plan'),sems=$('#sems'),nav=$('#mnav');if(!plan||!sems)return;
@@ -1285,7 +1285,7 @@ table();tracks();
   if(matchMedia('(max-width:700px),(pointer:coarse) and (max-height:500px)').matches){$('#adds').value=cur;if(view=='sems'){const c=chips.children[cur];chips.scrollLeft+=c.getBoundingClientRect().left-chips.getBoundingClientRect().left-(chips.clientWidth-c.clientWidth)/2}}}
  new MutationObserver(paintSems).observe(sems,{childList:true});
  function show(v){view=v;const map=v=='map';document.querySelector(`[data-tab="${map?'map':'plan'}"]`).click();if(!map){plan.dataset.view=v;try{sessionStorage.setItem('view',v)}catch(e){}}
-  nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m==v));scrollTo(0,0);if(v=='sems')paintSems()}
+  nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m==v));scrollTo(0,0);if(v=='sems')paintSems();if(v=='tt')window.ttShow?.()}
  nav.onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.m)};
  document.querySelector('.tabs').before(nav);window.goView=show;
  plan.addEventListener('click',e=>{if(e.target.closest('[data-gview],[data-gall]'))show('sems')});
@@ -1366,12 +1366,15 @@ const TERM={Fall:'א׳',Spring:'ב׳',Summer:'קיץ'},hm=m=>String(Math.floor(m
 const rng=(a,b)=>'\u2066'+hm(a)+'–'+hm(b)+'\u2069';
 const when=g=>g.m.length?g.m.map(m=>TT_DAYS[m[0]]+' '+rng(m[1],m[2])).join(', '):'בלי שעה בדוח';
 let sem=null,step=1,codes=[],res=null,at=0,err='';
-const box=document.createElement('div');box.id='tt';box.hidden=true;document.body.append(box);
+const box=document.createElement('div');box.id='tt';box.className='mg mg-tt';document.getElementById('plan').append(box);
 const D=()=>DB.sems[sem];
 const nm=c=>{try{return name(c)!=c?name(c):D().c[c].n}catch(e){return D().c[c]?.n||c}};
 const planned=()=>[...new Set(A.P.c.filter(e=>e.sem==sem&&e.st=='plan'&&/^\d{8}$/.test(e.code)).map(e=>e.code))];
-window.ttOpen=s=>{sem=s??Math.floor(A.NOW)+1;step=1;err='';box.hidden=false;document.body.style.overflow='hidden';draw()};
-const close=()=>{box.hidden=true;document.body.style.overflow=''};
+const reset=s=>{sem=s;step=1;res=null;err='';draw()};
+window.ttOpen=s=>{reset(s??sem??Math.floor(A.NOW)+1);window.goView('tt')};
+/* coming back to the tab keeps what is on the screen */
+window.ttShow=()=>{if(sem===null)reset(Math.floor(A.NOW)+1)};
+const picker=()=>{const first=Math.floor(A.NOW),list=[...new Set([...Array.from({length:8},(_,i)=>first+i),sem])].sort((a,b)=>a-b);return `<div class="ttsem"><label>סמסטר <select data-ttsem>${list.map(s=>`<option value="${s}" ${s==sem?'selected':''}>${esc(SEMN(s))}</option>`).join('')}</select></label>${step>1?'<button data-ttback>מערכת חדשה</button>':''}</div>`};
 function start(){codes=(D().codes||planned()).filter(c=>D().c[c]);planned().forEach(c=>{if(D().c[c]&&!codes.includes(c)&&!(D().off||[]).includes(c))codes.push(c)});step=2;draw()}
 function build(){D().codes=codes;keep();res=ttBuild(D().c,codes,D().fix||{},DB.pref);at=0;step=3;draw()}
 async function read(files){err='';const say=t=>{const e=box.querySelector('#ttsay');if(e)e.textContent=t};
@@ -1390,7 +1393,7 @@ function request(){const w=cal(sem),dep='המחלקה שלכם'+(window.__PR?'':
  <label class="ttfile">העלאת הדוח (PDF)<input type="file" accept="application/pdf" multiple data-ttf></label>
  ${D()?`<button data-ttold>להמשיך עם הדוח מ-${esc(D().date)}</button>`:''}<p id="ttsay"></p>${err?`<p class="warn">${esc(err)}</p>`:''}<p class="csum">הדוח נקרא בדפדפן שלכם ונשמר רק במכשיר הזה. שעות עשויות להשתנות, בדקו לפני הרישום.</p>`}
 function choose(){const d=D(),w=cal(sem),missing=planned().filter(c=>!d.c[c]),slots=ttSlots(d.c,codes,{});
- return `<h2>מה נכנס למערכת</h2><p class="csum">דוח: ${esc(d.dept.join(', '))} · ${d.sem.y} ${TERM[d.sem.t]} · הועלה ב-${esc(d.date)} <button data-ttback>העלאת דוח אחר</button></p>
+ return `<h2>מה נכנס למערכת</h2><p class="csum">דוח: ${esc(d.dept.join(', '))} · ${d.sem.y} ${TERM[d.sem.t]} · הועלה ב-${esc(d.date)} </p>
  ${d.sem.y!=w.y||d.sem.t!=w.t?`<p class="warn">⚠ הדוח הוא של סמסטר ${TERM[d.sem.t]} ${d.sem.y}, ולא של ${esc(SEMN(sem))}.</p>`:''}
  ${missing.length?`<p class="warn">לא נמצאו בדוח: ${missing.map(c=>esc(name(c))+' ('+c+')').join(', ')}. אפשר להעלות גם את הדוח של המחלקה שלהם.</p>`:''}
  <div class="ttadd"><input list="ttall" placeholder="הוספת קורס מהדוח: שם או מספר" data-ttadd><datalist id="ttall">${Object.keys(d.c).map(c=>`<option value="${c} ${esc(nm(c))}">`).join('')}</datalist></div>
@@ -1410,21 +1413,20 @@ function result(){const r=res.list[at];if(!r)return '<h2>לא נמצאה מער�
  ${r.clash?`<p class="warn">⚠ אין מערכת בלי התנגשויות עם הבחירות האלה. כאן יש חפיפה של ${r.clash} שעות.</p>`:''}
  <p class="csum">${r.days} ימי לימוד · ${r.gaps} שעות חלון</p>${grid(r)}
  <h3>לרישום</h3><table>${r.picked.slice().sort((a,b)=>a.code.localeCompare(b.code)).map(p=>`<tr><td>${esc(nm(p.code))}<br><span class="csum">${p.code}</span></td><td>${TT_TYPE[p.type]} <b>${p.g.no}</b>${p.g.alt?.length?`<br><span class="csum">באותה שעה גם: ${p.g.alt.join(', ')}</span>`:''}</td><td>${when(p.g)}<br><span class="csum">${esc(p.g.who.join(', '))}</span></td></tr>`).join('')}</table>`}
-function draw(){box.innerHTML=`<div class="ttcard"><button class="ttx" data-ttx aria-label="סגירה">✕</button>${step==1?request():step==2?choose():result()}</div>`;box.scrollTop=0}
+function draw(){box.innerHTML=`<div class="ttcard">${picker()}${step==1?request():step==2?choose():result()}</div>`;if(document.getElementById('plan').dataset.view=='tt')scrollTo(0,0)}
 box.onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
- if('ttx' in d)close();else if('ttold' in d)start();else if('ttback' in d){step=1;draw()}else if('ttgo' in d)build();else if('ttedit' in d){step=2;draw()}
+ if('ttold' in d)start();else if('ttback' in d){step=1;err='';draw()}else if('ttgo' in d)build();else if('ttedit' in d){step=2;draw()}
  else if('ttmove' in d){at+=+d.ttmove;draw()}else if('ttdel' in d){codes=codes.filter(c=>c!=d.ttdel);D().off=[...new Set([...(D().off||[]),d.ttdel])];D().codes=codes;keep();draw()}};
 box.onchange=e=>{const t=e.target,d=t.dataset;
- if('ttf' in d){if(t.files.length)read([...t.files])}
+ if('ttsem' in d)reset(+t.value);
+ else if('ttf' in d){if(t.files.length)read([...t.files])}
  else if('ttfix' in d){D().fix={...D().fix,[d.ttfix]:t.value};keep()}
  else if('ttpref' in d){DB.pref[d.ttpref]=t.checked;keep()}
  else if('ttadd' in d){const c=(t.value.match(/^\d{8}/)||[])[0];if(c&&D().c[c]&&!codes.includes(c)){codes.push(c);D().off=(D().off||[]).filter(x=>x!=c);D().codes=codes;keep();draw()}}};
-addEventListener('keydown',e=>{if(e.key=='Escape'&&!box.hidden)close()});
-const open=document.createElement('button');open.id='ttopen';open.textContent='מערכת שעות חדשה';open.onclick=()=>ttOpen();document.getElementById('sems').before(open);
-const vis_=()=>{open.hidden=!bguOn()};vis_();new MutationObserver(vis_).observe(document.getElementById('sems'),{childList:true});
-const st=document.createElement('style');st.textContent=`#ttopen{display:block;margin:6px auto 10px;font-weight:700}.tabs~* #ttopen{display:block}
-#tt{position:fixed;inset:0;z-index:300;background:var(--bg);color:var(--ink);overflow:auto;padding:12px}#tt[hidden]{display:none}
-.ttcard{max-width:900px;margin:0 auto;position:relative;line-height:1.6}.ttcard h2{margin:4px 40px 10px 0}.ttx{position:absolute;left:0;top:0}
+const tab=document.querySelector('#mnav [data-m=tt]');
+const vis_=()=>{tab.hidden=!bguOn()};if(document.getElementById('plan').dataset.view=='tt')ttShow();vis_();new MutationObserver(vis_).observe(document.getElementById('sems'),{childList:true});
+const st=document.createElement('style');st.textContent=`#plan>#tt{grid-column:1/-1;width:100%;padding-top:10px}
+.ttcard{max-width:900px;margin:0 auto;line-height:1.6}.ttcard h2{margin:4px 0 10px}.ttsem{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .ttfile{display:block;border:2px dashed var(--line);border-radius:10px;padding:14px;margin:10px 0;font-weight:700}.ttfile input{display:block;margin-top:6px;max-width:100%}
 .ttc{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}.ttc>button{float:left;font-size:12px}.ttc label{display:block;font-size:13.5px;margin-top:4px}.ttc select,.ttadd input{display:block;width:100%;max-width:100%;padding:6px;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
 .ttpref{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}.ttgo{font-weight:700;padding:10px 26px}.ttnav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
