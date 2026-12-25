@@ -318,7 +318,10 @@ function editor(e){const tab=(k,t)=>`<button data-tabg="${k}" class="${ed.type==
 const offered=(code,s)=>{const o=P.offer&&P.offer[s]&&P.offer[s][code];if(o!==undefined)return o;const i=info(code);return (!i.s||i.s.includes(s%2?'B':'A'))&&Math.floor(s/2)>=(i.year||0)};
 /* a course taken twice: only the later result counts */
 const bySem=l=>[...l].sort((a,b)=>a.sem-b.sem);
-const superseded=e=>{const l=bySem(P.c.filter(x=>x.code==e.code&&x.st!='plan'));return e.st!='plan'&&l.length>1&&l[l.length-1]!==e};
+/* the same course: the same number. a general course typed by name also matches the course it names */
+const norm=n=>String(n).replace(/[\s"'׳״.\-]/g,'');
+const same=c=>{if(!c.startsWith('GEN'))return c;const n=norm(name(c));if(n==norm('קורס כללי'))return c;return Object.keys(S).find(k=>norm(S[k].n)==n)||'g:'+n};
+const superseded=e=>{const l=bySem(P.c.filter(x=>same(x.code)==same(e.code)&&x.st!='plan'));return e.st!='plan'&&l.length>1&&l[l.length-1]!==e};
 /* will the course be passed, judging by the attempts in this list */
 const okBy=l=>{const o=bySem(l),g=o.filter(x=>x.st!='plan').pop();return o.some(x=>x.st=='plan'&&(!g||x.sem>g.sem))||(!!g&&passed(g))};
 /* problems of one plan entry */
@@ -329,7 +332,7 @@ function problems(e){const i=info(e.code),out=[];if(e.st!='plan'||e.ap)return ou
  if(e.sem>NOW&&!offered(e.code,e.sem))out.push('לא ניתן בסמסטר הזה');
  return out}
 /* one record per course: the latest result, or the planned entry if there is none */
-function records(){const m={};bySem(P.c).forEach(e=>{const o=m[e.code];if(!o||e.st!='plan'||o.st=='plan')m[e.code]=e});return Object.values(m)}
+function records(){const m={};bySem(P.c).forEach(e=>{const k=same(e.code),o=m[k];if(!o||e.st!='plan'||o.st=='plan')m[k]=e});return Object.values(m)}
 /* average: a later result (numeric or binary) replaces the earlier one */
 function gradeAvg(filter){const m={};bySem(P.c).forEach(e=>{if((e.st!='plan'||e.grade!=null)&&filter(e))m[e.code]=e});let s=0,w=0;const codes=[];for(const e of Object.values(m)){if(e.grade==null||e.st=='bin'||e.st=='binf')continue;const cr=info(e.code).cr;s+=e.grade*cr;w+=cr;codes.push(e.code)}return{a:w?s/w:0,w,s,codes}}
 /* credit buckets; list = codes counted */
@@ -403,18 +406,18 @@ function drawSugg(){const L=P.sugg||[];$('#undo').hidden=!L.length;if(!L.length)
 /* render */
 const opt=(sel,v)=>sel.map(([a,b])=>`<option value="${a}" ${a==v?'selected':''}>${b}</option>`).join('');
 function draw2(){calcNow();save();
- const rec=records(),ok=rec.filter(passed),planned=rec.filter(e=>!failed(e)||P.c.some(x=>x.code==e.code&&x.st=='plan'));
+ const rec=records(),ok=rec.filter(passed),planned=rec.filter(e=>!failed(e)||P.c.some(x=>same(x.code)==same(e.code)&&x.st=='plan'));
  const earned=total(buckets(ok.map(e=>e.code))),plan=total(buckets(planned.map(e=>e.code)));
  const cur=gradeAvg(e=>e.st!='plan'),fc=gradeAvg(()=>true);
  $('#sum').innerHTML=`<div class="box">נק״ז שהושלמו<b class="big"><bdi dir="ltr">${earned+reserve()} / ${__PR.TOTAL||'?'}</bdi></b>${reserve()?'כולל '+reserve()+' מילואים':''}</div><div class="box">בתכנון (כולל שהושלם)<b class="big">${plan+reserve()}</b>${!__PR.TOTAL?'מלאו נק״ז לתואר בתוכנית הלימודים':plan+reserve()>=__PR.TOTAL?'<span class="ok2">מספיק לתואר</span>':'חסרים '+(__PR.TOTAL-plan-reserve())}</div><div class="box">ממוצע נוכחי<b class="big">${cur.w?cur.a.toFixed(2):'-'}</b>על ${cur.w} נק״ז עם ציון</div><div class="box">ממוצע צפוי<b class="big">${fc.w?fc.a.toFixed(2):'-'}</b>כולל ציונים שהזנתם לקורסים מתוכננים</div>`;
  $('#rmsg').innerHTML=reserve()>10?'<span class="warn">סה״כ מעל 10 נק״ז</span>':`סה״כ ${reserve()} מתוך 10`;
  /* semesters */
  drawSugg();
- const shown=vis();$('#sems').innerHTML=shown.map((s,num)=>{const es=P.c.map((e,i)=>[e,i]).filter(x=>x[0].sem==s),cr=es.reduce((a,[e])=>a+(superseded(e)?0:info(e.code).cr),0),av=gradeAvg(e=>e.sem==s&&e.st!='plan'&&!superseded(e)),av2=gradeAvg(e=>e.sem==s&&e.st=='plan'),wait=(P.sugg||[]).filter(g=>g.sem==s&&g.show&&!inPlan(g)).reduce((a,g)=>a+info(g.code).cr,0);
-  return `<div class="sm" data-s="${s}"><h3><span class="sn">סמסטר ${heb(num+1)}${s==NOW?' (נוכחי)':''}</span><button class="kebab" data-smenu="${s}" aria-label="אפשרויות סמסטר">⋮</button><span class="sy">${SEMN(s)}</span><small>${cr+wait} נק״ז${wait?' (מהם '+wait+' ממתינים לאישור)':''}${av.w?' · ממוצע '+av.a.toFixed(1):av2.w?' · צפוי '+av2.a.toFixed(1):''}</small></h3>${smenu==s?semMenu(s,shown,es.length):''}`+es.map(([e,i])=>{const pr=problems(e),co=info(e.code);
+ const shown=vis();$('#sems').innerHTML=shown.map((s,num)=>{const es=P.c.map((e,i)=>[e,i]).filter(x=>x[0].sem==s),cr=es.reduce((a,[e])=>a+(rec.includes(e)?info(e.code).cr:0),0),av=gradeAvg(e=>e.sem==s&&e.st!='plan'&&!superseded(e)),av2=gradeAvg(e=>e.sem==s&&e.st=='plan');
+  return `<div class="sm" data-s="${s}"><h3><span class="sn">סמסטר ${heb(num+1)}${s==NOW?' (נוכחי)':''}</span><button class="kebab" data-smenu="${s}" aria-label="אפשרויות סמסטר">⋮</button><span class="sy">${SEMN(s)}</span><small>${cr} נק״ז${av.w?' · ממוצע '+av.a.toFixed(1):av2.w?' · צפוי '+av2.a.toFixed(1):''}</small></h3>${smenu==s?semMenu(s,shown,es.length):''}`+es.map(([e,i])=>{const pr=problems(e),co=info(e.code);
    return `<div class="cc ${superseded(e)?'old':passed(e)?'ok':failed(e)?'fail':''}" data-i="${i}"><div class="top"><span>${name(e.code)}</span><button data-del title="הסר">✕</button></div><div><span dir="ltr">${code2(e.code)}</span> · ${co.cr} נק״ז${co.s?' · '+({A:'א׳',B:'ב׳',AB:'א׳+ב׳'})[co.s]:''}</div>
    <div class="ctl"><button data-ged>${gradeText(e)} ✎</button></div>${ed&&ed.i==i?editor(e):''}
-   ${superseded(e)?'<div>הוחלף בציון מאוחר יותר, לא נספר</div>':failed(e)?'<div class="warn">נכשל</div>':''}${pr.map(p=>`<div class="warn">⚠ ${p}</div>`).join('')}${pr.length||e.ap?`<label><input type="checkbox" data-ap ${e.ap?'checked':''}> יש לי אישור חריגה</label>`:''}</div>`}).join('')+(P.sugg||[]).map((g,i)=>g.sem==s&&g.show&&!inPlan(g)?`<div class="cc pend"><div class="top"><span>${name(g.code)}</span></div><div><span dir="ltr">${code2(g.code)}</span> · ${info(g.code).cr} נק״ז · הצעה, ממתין לאישור</div><div class="ctl"><button class="okb" data-pok="${i}">אשר ✓</button><button data-pno="${i}">✕ לא</button></div></div>`:'').join('')+'</div>'}).join('');
+   ${superseded(e)?'<div>הוחלף בציון מאוחר יותר, לא נספר</div>':!rec.includes(e)?'<div class="warn">קורס כפול, הנק״ז לא נספרים כאן</div>':failed(e)?'<div class="warn">נכשל</div>':''}${pr.map(p=>`<div class="warn">⚠ ${p}</div>`).join('')}${pr.length||e.ap?`<label><input type="checkbox" data-ap ${e.ap?'checked':''}> יש לי אישור חריגה</label>`:''}</div>`}).join('')+(P.sugg||[]).map((g,i)=>g.sem==s&&g.show&&!inPlan(g)?`<div class="cc pend"><div class="top"><span>${name(g.code)}</span></div><div><span dir="ltr">${code2(g.code)}</span> · ${info(g.code).cr} נק״ז · הצעה, ממתין לאישור</div><div class="ctl"><button class="okb" data-pok="${i}">אשר ✓</button><button data-pno="${i}">✕ לא</button></div></div>`:'').join('')+'</div>'}).join('');
  /* blocked */
  let h='';
  for(const e of rec.filter(failed)){const [d]=forward(e.code),k=Object.keys(d),co=Object.keys(S).filter(c=>S[c].c.includes(e.code));
