@@ -1,2 +1,2 @@
-// הדביקו כאן את מזהה הלקוח מ-Google Cloud (ראו קובץ ההוראות). בלי מזהה האתר עובד, רק בלי סנכרון ל-Drive.
-window.GOOGLE_CLIENT_ID = "";
+// מזהה הלקוח של האתר מ-Google Cloud. הוא אינו סוד.
+window.GOOGLE_CLIENT_ID = "486470094434-g6io535418jhr3ottvc397e8ienu7n8c.apps.googleusercontent.com";

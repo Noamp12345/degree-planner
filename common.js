@@ -25,15 +25,34 @@ async function copy(text){try{await navigator.clipboard.writeText(text);return t
 window.BGU={load,pdfPages,pdfText,ocr,fileText,jsonFrom,copy};
 
 /* ---- Google Drive with Google sign-in only; shaped like the calls the planner already makes ---- */
-const ID=window.GOOGLE_CLIENT_ID;if(!ID||window.claude)return;
+const ID=window.GOOGLE_CLIENT_ID;if(window.claude)return;
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+/* both sites live on one address, so signing out clears the data of both from this device */
+const SITES={ee:['bgu-planner-generic-v1','bgu-generic-welcome'],plan:['degree-planner-full-v1','degree-full-welcome','degree-planner-v1']};
+const site=location.pathname.includes('degree-planner')||document.title!='BGU EE'?'plan':'ee';
+const wipe=which=>which.forEach(w=>{SITES[w].forEach(k=>{ls.del(k);ls.del(k+'-meta')});ls.del('drive-owner-'+w)});
+/* another account signed in since this site was last used here: its data must not move over */
+const claim=email=>{const old=ls.get('drive-owner-'+site);ls.set('drive-owner-'+site,email);if(old&&old!==email){wipe([site]);ls.set('drive-owner-'+site,email);return true}return false};
+if(ls.get('drive-email'))claim(ls.get('drive-email'));
+let box=null;
+const paintAccount=()=>{if(!box)return;const email=ls.get('drive-email');box.textContent='';
+ const b=document.createElement('button');b.type='button';b.style.cssText='font:inherit;font-size:13px;cursor:pointer;border-radius:20px;padding:6px 14px;border:1px solid var(--line,#8886);background:var(--card,#fff);color:var(--ink,#111);min-height:0';
+ if(email){const m=document.createElement('span');m.dir='ltr';m.textContent=email;m.style.cssText='font-size:13px;color:var(--mut,#667);overflow-wrap:anywhere';b.textContent='התנתק';b.id='drive-out';b.onclick=signOut;box.append(m,b)}
+ else{b.textContent='👤 התחברות עם Google';b.id='drive-in';b.onclick=()=>{if(!ID)return alert('ההתחברות עוד לא הוגדרה באתר: צריך להדביק מזהה לקוח של Google בקובץ config.js.');if(window.google&&google.accounts)connect();else alert('שירות ההתחברות של Google עוד לא נטען. נסו שוב בעוד רגע.')};box.append(b)}};
+let signOut=()=>{},connect=()=>{};
+document.addEventListener('DOMContentLoaded',()=>{box=document.createElement('div');box.id='account';box.dir='rtl';box.style.cssText='display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:8px 12px 0;flex-wrap:wrap';document.body.prepend(box);paintAccount()});
+if(!ID)return;
 load('https://accounts.google.com/gsi/client').catch(()=>{});
 let token=null,until=0,seen;
-try{const s=JSON.parse(sessionStorage.getItem('bgu-token'));if(s&&s.until>Date.now()){token=s.token;until=s.until}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('drive-token'));if(s&&s.until>Date.now()){token=s.token;until=s.until}}catch(e){}
 const fail=code=>Object.assign(new Error(code),{code});
 const linked=()=>{try{return localStorage.getItem('drive-linked')=='1'}catch(e){return false}};
 const signIn=()=>new Promise((ok,no)=>{if(!window.google||!google.accounts)return no(fail('server_unavailable'));
- google.accounts.oauth2.initTokenClient({client_id:ID,scope:'https://www.googleapis.com/auth/drive.appdata',callback:r=>{if(r.error)return no(fail('approval_required'));token=r.access_token;until=Date.now()+(r.expires_in-60)*1000;try{sessionStorage.setItem('bgu-token',JSON.stringify({token,until}))}catch(e){}try{localStorage.setItem('drive-linked','1')}catch(e){}ok()},error_callback:()=>no(fail('approval_required'))}).requestAccessToken(linked()?{prompt:''}:{})});
-const api=async(url,opt={})=>{const r=await fetch('https://www.googleapis.com/'+url,{...opt,headers:{Authorization:'Bearer '+token,...(opt.headers||{})}});if(r.status==401){token=null;throw fail('approval_required')}if(!r.ok)throw fail('tool_error');return r};
+ google.accounts.oauth2.initTokenClient({client_id:ID,scope:'https://www.googleapis.com/auth/drive.appdata email',callback:async r=>{if(r.error)return no(fail('approval_required'));if(r.scope&&!r.scope.includes('drive.appdata')){alert('כדי לסנכרן צריך לאשר גם את הגישה ל-Google Drive. התחברו שוב וסמנו את התיבה.');return no(fail('approval_required'))}token=r.access_token;until=Date.now()+(r.expires_in-60)*1000;try{localStorage.setItem('drive-token',JSON.stringify({token,until}))}catch(e){}try{localStorage.setItem('drive-linked','1')}catch(e){}
+ let email='';try{email=(await (await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+token}})).json()).email||''}catch(e){}
+ if(email){ls.set('drive-email',email);if(claim(email))return location.reload()}
+ document.getElementById('drivebar')?.remove();paintAccount();ok()},error_callback:()=>no(fail('approval_required'))}).requestAccessToken(linked()?{prompt:''}:{prompt:'select_account'})});
+const api=async(url,opt={})=>{const r=await fetch('https://www.googleapis.com/'+url,{...opt,headers:{Authorization:'Bearer '+token,...(opt.headers||{})}});if(r.status==401){token=null;try{localStorage.removeItem('drive-token')}catch(e){}throw fail('approval_required')}if(!r.ok)throw fail('tool_error');return r};
 const content=id=>api(`drive/v3/files/${id}?alt=media`).then(r=>r.text());
 async function callTool(_,tool,a){
  if(!token||Date.now()>until){if(!(navigator.userActivation&&navigator.userActivation.isActive))throw fail('approval_required');await signIn()}
@@ -45,11 +64,14 @@ async function callTool(_,tool,a){
  await api(`upload/drive/v3/files/${a.fileId}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:a.description});seen=a.description;return{payload:{id:a.fileId}}}
 /* the site asks by itself: once with a bar, and afterwards on the first tap of every visit
    (browsers only let a sign-in window open after a tap) */
-const connect=()=>signIn().then(()=>document.dispatchEvent(new Event('visibilitychange'))).catch(()=>{});
+connect=()=>signIn().then(()=>document.dispatchEvent(new Event('visibilitychange'))).catch(()=>{});
 const valid=()=>token&&Date.now()<until;
-if(linked()){const first=e=>{if(valid())return document.removeEventListener('click',first,true);
-  if(!window.google||!google.accounts||e.target.closest('input,label,select,a,#sync,#s_yb,#w_yb,#w_drive,#drivebar'))return;
-  document.removeEventListener('click',first,true);connect()};document.addEventListener('click',first,true)}
+signOut=async()=>{await new Promise(r=>setTimeout(r,1200));let dirty=false;for(const k of [...SITES.ee,...SITES.plan])try{if(JSON.parse(ls.get(k+'-meta')).dirty)dirty=true}catch(e){}
+ if(!confirm(dirty?'יש שינויים שעוד לא נשמרו ב-Drive, והם יימחקו. להתנתק בכל זאת?':'להתנתק? הנתונים שמורים ב-Drive שלכם ויוסרו מהמכשיר הזה.'))return;
+ wipe(['ee','plan']);['drive-token','drive-email','drive-linked'].forEach(ls.del);token=null;location.reload()};
+let tried=0;
+if(linked()){document.addEventListener('click',e=>{if(valid()||Date.now()-tried<300000||!window.google||!google.accounts||e.target.closest('input,label,select,a,#sync,#s_yb,#w_yb,#w_drive,#drivebar,#account'))return;
+  tried=Date.now();connect()},true)}
 else addEventListener('load',()=>{let no;try{no=sessionStorage.getItem('drive-later')}catch(e){}if(no||valid())return;
   const bar=document.createElement('div');bar.id='drivebar';bar.dir='rtl';
   bar.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));max-width:520px;margin:auto;z-index:70;background:#1d2330;color:#fff;border-radius:14px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;box-shadow:0 8px 30px #0006;font:15px system-ui,sans-serif';

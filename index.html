@@ -205,7 +205,7 @@ addEventListener('resize',()=>{draw();paint()});render();
 .semhead{display:flex;justify-content:space-between;align-items:center;gap:8px}#zbar{display:flex;gap:4px}#plan #zbar button{font-size:13px;line-height:1;min-width:28px;min-height:0;padding:5px 8px}#plan #zbar #zval{min-width:48px}
 @media (max-width:700px),(pointer:coarse) and (max-height:500px){#zbar{display:none}#sems{zoom:1!important}}
 @media (pointer:fine) and (min-width:701px){#sems{height:calc(75vh / var(--z,1));overflow:auto;resize:vertical;border:1px solid var(--line);border-radius:12px;padding:8px}}
-body.semfull .tabs,body.semfull #plan>:not(.semui),body.semfull footer{display:none!important}body.semfull #plan{max-width:none;padding-bottom:8px}body.semfull #sems{height:calc((100vh - 150px) / var(--z,1))!important}</style>
+body.semfull #account,body.semfull .tabs,body.semfull #plan>:not(.semui),body.semfull footer{display:none!important}body.semfull #plan{max-width:none;padding-bottom:8px}body.semfull #sems{height:calc((100vh - 150px) / var(--z,1))!important}</style>
 <details id="offbox"><summary>מה נפתח בכל סמסטר</summary>
 <p>בחרו סמסטר וסמנו מה נפתח בו. ההצעה והאזהרות יתחשבו בזה. מה שלא שיניתם נשאר לפי התוכנית שטענתם.</p>
 <div class="frm"><label>סמסטר <select id="o_sem"></select></label><input id="o_q" placeholder="סינון לפי שם או מספר"><label><input type="checkbox" id="o_all"> הצג את כל הקורסים</label></div>
