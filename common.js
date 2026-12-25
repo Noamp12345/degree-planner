@@ -74,8 +74,8 @@ if(linked()){document.addEventListener('click',e=>{if(valid()||Date.now()-tried<
   tried=Date.now();connect()},true)}
 else addEventListener('load',()=>{let no;try{no=sessionStorage.getItem('drive-later')}catch(e){}if(no||valid())return;
   const bar=document.createElement('div');bar.id='drivebar';bar.dir='rtl';
-  bar.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));max-width:520px;margin:auto;z-index:70;background:#1d2330;color:#fff;border-radius:14px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;box-shadow:0 8px 30px #0006;font:15px system-ui,sans-serif';
-  bar.innerHTML='<span style="flex:1 1 220px">לסנכרן אוטומטית בין המחשב לטלפון דרך Google Drive שלכם?</span><button data-yes style="font:inherit;font-weight:700;background:#4c82f7;color:#fff;border:0;border-radius:10px;padding:8px 14px;cursor:pointer">התחברות עם Google</button><button data-no style="font:inherit;background:none;color:#fff;border:1px solid #fff6;border-radius:10px;padding:8px 12px;cursor:pointer">לא עכשיו</button>';
+  bar.style.cssText='position:fixed;left:10px;bottom:calc(74px + env(safe-area-inset-bottom));max-width:calc(100% - 20px);z-index:70;background:#1d2330;color:#fff;border-radius:24px;padding:5px 6px 5px 14px;display:flex;gap:8px;align-items:center;box-shadow:0 4px 14px #0005;font:13px system-ui,sans-serif';
+  bar.innerHTML='<span>סנכרון בין מכשירים?</span><button data-yes style="font:inherit;font-weight:700;background:#4c82f7;color:#fff;border:0;border-radius:16px;padding:4px 12px;min-height:0;cursor:pointer">התחברות עם Google</button><button data-no aria-label="לא עכשיו" style="font:inherit;background:none;color:#fff;border:0;padding:4px 8px;min-height:0;cursor:pointer">✕</button>';
   bar.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('yes' in b.dataset){if(!window.google||!google.accounts)return;connect()}else try{sessionStorage.setItem('drive-later','1')}catch(x){}bar.remove()};
   document.body.append(bar)});
 window.claude={use:async n=>n=='mcp'?{callTool}:null};
