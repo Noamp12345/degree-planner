@@ -55,28 +55,27 @@ const signIn=()=>new Promise((ok,no)=>{if(!window.google||!google.accounts)retur
 const api=async(url,opt={})=>{const r=await fetch('https://www.googleapis.com/'+url,{...opt,headers:{Authorization:'Bearer '+token,...(opt.headers||{})}});if(r.status==401){token=null;try{localStorage.removeItem('drive-token')}catch(e){}throw fail('approval_required')}if(!r.ok)throw fail('tool_error');return r};
 const content=id=>api(`drive/v3/files/${id}?alt=media`).then(r=>r.text());
 async function callTool(_,tool,a){
- if(!token||Date.now()>until){if(!(navigator.userActivation&&navigator.userActivation.isActive))throw fail('approval_required');await signIn()}
+ /* never opens a sign-in window by itself: only an explicit button does */
+ if(!token||Date.now()>until)throw fail('approval_required');
  if(tool=='search_files'){const name=a.query.split("'")[1];const r=await (await api(`drive/v3/files?spaces=appDataFolder&orderBy=modifiedTime desc&fields=files(id)&q=${encodeURIComponent(`name='${name}'`)}`)).json();return{payload:{files:r.files}}}
  if(tool=='create_file'){const r=await (await api('drive/v3/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:a.title,parents:['appDataFolder']})})).json();seen='';return{payload:{id:r.id}}}
  if(tool=='get_file_metadata'){seen=await content(a.fileId);return{payload:{id:a.fileId,description:seen}}}
  /* do not overwrite what another device saved since we last looked */
  if(seen!==undefined&&await content(a.fileId)!==seen)throw fail('tool_error');
  await api(`upload/drive/v3/files/${a.fileId}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:a.description});seen=a.description;return{payload:{id:a.fileId}}}
-/* the site asks by itself: once with a bar, and afterwards on the first tap of every visit
-   (browsers only let a sign-in window open after a tap) */
+/* Google sign-ins last an hour. Nothing opens by itself: a small bar offers to renew, and until then changes stay on the device */
 connect=()=>signIn().then(()=>document.dispatchEvent(new Event('visibilitychange'))).catch(()=>{});
+window.driveConnect=()=>connect();
 const valid=()=>token&&Date.now()<until;
 signOut=async()=>{await new Promise(r=>setTimeout(r,1200));let dirty=false;for(const k of [...SITES.ee,...SITES.plan])try{if(JSON.parse(ls.get(k+'-meta')).dirty)dirty=true}catch(e){}
  if(!confirm(dirty?'יש שינויים שעוד לא נשמרו ב-Drive, והם יימחקו. להתנתק בכל זאת?':'להתנתק? הנתונים שמורים ב-Drive שלכם ויוסרו מהמכשיר הזה.'))return;
  wipe(['ee','plan']);['drive-token','drive-email','drive-linked'].forEach(ls.del);token=null;location.reload()};
-let tried=0;
-if(linked()){document.addEventListener('click',e=>{if(valid()||Date.now()-tried<300000||!window.google||!google.accounts||e.target.closest('input,label,select,a,#sync,#s_yb,#w_yb,#w_drive,#drivebar,#account'))return;
-  tried=Date.now();connect()},true)}
-else addEventListener('load',()=>{let no;try{no=sessionStorage.getItem('drive-later')}catch(e){}if(no||valid())return;
+const offer=()=>{let no;try{no=sessionStorage.getItem('drive-later')}catch(e){}if(no||valid()||document.getElementById('drivebar'))return;
   const bar=document.createElement('div');bar.id='drivebar';bar.dir='rtl';
   bar.style.cssText='position:fixed;left:10px;bottom:calc(74px + env(safe-area-inset-bottom));max-width:calc(100% - 20px);z-index:70;background:#1d2330;color:#fff;border-radius:24px;padding:5px 6px 5px 14px;display:flex;gap:8px;align-items:center;box-shadow:0 4px 14px #0005;font:13px system-ui,sans-serif';
-  bar.innerHTML='<span>סנכרון בין מכשירים?</span><button data-yes style="font:inherit;font-weight:700;background:#4c82f7;color:#fff;border:0;border-radius:16px;padding:4px 12px;min-height:0;cursor:pointer">התחברות עם Google</button><button data-no aria-label="לא עכשיו" style="font:inherit;background:none;color:#fff;border:0;padding:4px 8px;min-height:0;cursor:pointer">✕</button>';
+  bar.innerHTML=(linked()?'<span>הסנכרון מושהה</span>':'<span>סנכרון בין מכשירים?</span>')+'<button data-yes style="font:inherit;font-weight:700;background:#4c82f7;color:#fff;border:0;border-radius:16px;padding:4px 12px;min-height:0;cursor:pointer">'+(linked()?'חידוש':'התחברות עם Google')+'</button><button data-no aria-label="לא עכשיו" style="font:inherit;background:none;color:#fff;border:0;padding:4px 8px;min-height:0;cursor:pointer">✕</button>';
   bar.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('yes' in b.dataset){if(!window.google||!google.accounts)return;connect()}else try{sessionStorage.setItem('drive-later','1')}catch(x){}bar.remove()};
-  document.body.append(bar)});
+  document.body.append(bar)};
+addEventListener('load',offer);setInterval(offer,60000);
 window.claude={use:async n=>n=='mcp'?{callTool}:null};
 })();
