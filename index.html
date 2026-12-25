@@ -219,6 +219,12 @@ body.semfull #plan,#plan.noprog{display:block}
 #sems .cc{cursor:pointer}.crow{cursor:pointer}
 .wopts{display:flex;flex-direction:column;gap:6px;margin:10px 0}.wopt{display:flex;gap:10px;align-items:center;background:var(--bg);border-radius:10px;padding:10px 12px;cursor:pointer}.wopt input{width:18px;height:18px;flex:none;min-height:0}.wopt small{display:block;color:var(--mut)}.wopt em{font-style:normal;color:var(--req);font-weight:700}.wopt:has(input:checked){outline:2px solid var(--req)}
 #wiz .csheet{width:min(560px,100%)}
+/* on a wide screen the course window is a side panel, and the semesters stay visible and clickable */
+@media (min-width:1000px){body.cdside{--side:clamp(360px,34vw,480px);padding-left:var(--side)!important}
+ #cdlg{background:none;justify-content:flex-end;padding:0;pointer-events:none}
+ #cdlg .csheet{pointer-events:auto;width:clamp(360px,34vw,480px);height:100%;border-radius:0;border-width:0 1px 0 0;box-shadow:4px 0 22px #0003;padding:12px 18px 30px}
+ #cdlg .gn{width:150px}#cdlg .glab{width:56px}
+ body.cdside #sems .cc[data-c]{opacity:.38}}
 @media (max-width:700px){#wiz{padding:0}#cdlg{padding:0}.csheet{border-radius:0;height:100%;width:100%;padding:10px 12px 90px}.gn{width:132px;font-size:12px}.glab{width:46px;font-size:11px}}
 </style>
 <style>
@@ -611,9 +617,12 @@ function cdRender(){if(!cdCur)return;const c=cdCur,w=where(c),old=cdBox.querySel
  <h2>${name(c)}</h2><p class="csum"><bdi>${c.startsWith('GEN')?'קורס כללי':c}</bdi> · ${info(c).cr} נק״ז${w.sem!=null?' · '+semL(w.sem):''}</p>
  <div class="ctabs"><button data-ct="path" class="${cdTab=='path'?'on':''}">המסלול לקורס</button><button data-ct="det" class="${cdTab=='det'?'on':''}">פרטי הקורס</button></div>
  ${cdTab=='path'?pathView(c):detailView(c)}</div>`;
- cdBox.querySelector('.csheet').scrollTop=top;drawEdges()}
-function cdOpen(c){if(cdCur&&cdCur!=c)cdBack.push(cdCur);cdCur=c;cdSure=false;cdAll=false;cdBox.hidden=false;document.body.style.overflow='hidden';cdRender()}
-function cdClose(){cdCur=null;cdBack=[];cdBox.hidden=true;cdBox.innerHTML='';document.body.style.overflow=''}
+ cdBox.querySelector('.csheet').scrollTop=top;markChain();drawEdges()}
+/* the courses on the way stand out among the semesters; a style rule survives redrawing them */
+const cdMark=document.createElement('style');document.head.append(cdMark);
+function markChain(){document.body.classList.add('cdside');cdMark.textContent='@media (min-width:1000px){'+chainOf(cdCur).nodes.map(n=>`html body.cdside #sems .cc[data-c="${n}"]`).join(',')+'{opacity:1;outline:2px solid var(--ink)}}'}
+function cdOpen(c){if(cdCur&&cdCur!=c)cdBack.push(cdCur);cdCur=c;cdSure=false;cdAll=false;cdBox.hidden=false;document.body.style.overflow=matchMedia('(min-width:1000px)').matches?'':'hidden';cdRender()}
+function cdClose(){cdCur=null;cdBack=[];cdBox.hidden=true;cdBox.innerHTML='';document.body.style.overflow='';document.body.classList.remove('cdside');cdMark.textContent=''}
 cdBox.addEventListener('change',ev=>{if(!('ceng' in ev.target.dataset))return;P.engm={...P.engm,[cdCur]:ev.target.checked};draw2()});
 cdBox.addEventListener('click',ev=>{if(ev.target==cdBox)return cdClose();const t=ev.target.closest('button');if(!t)return;ev.stopPropagation();const d=t.dataset,w=cdCur&&where(cdCur),e=w&&w.e;
  if('cx' in d)return cdClose();if('cback' in d){cdCur=cdBack.pop();cdSure=false;return cdRender()}
@@ -1043,8 +1052,7 @@ const stepList=()=>[
 const state=s=>s.done()?'done':P.chk?.[s.k]=='skip'?'skip':'';
 function form(id){const y=YEARS.map(y=>[y,/\(/.test(HEB[y])?HEB[y]:HEB[y]+' ('+y+'/'+String(y+1).slice(2)+')']);
  return `<div class="frm pfrm"><label>התחלתי ללמוד ב־<select data-b="start">${opt(y,P.start)}</select></label>${T.length?`<label>מסלול א׳ <select data-b="p1">${opt(trs(),P.p1)}</select></label><label>מסלול ב׳ <select data-b="p2">${opt(trs(),P.p2)}</select></label>`:''}</div>
- <div class="frm pfrm">${$('#progbox')?`<label><input type="checkbox" data-b="bgu" ${P.bgu?'checked':''}> אני לומד באוניברסיטת בן-גוריון</label>`:''}${bguOn()?`<label><input type="checkbox" data-b="exEng" ${P.exEng?'checked':''}> יש לי פטור מאנגלית (לא צריך ״מתקדמים ב׳״)</label>`:''}</div>
- ${bguOn()?`<p class="csum">${P.exEng?'בפטור מאנגלית צריך שני קורסי תוכן באנגלית.':'צריך שני קורסים באנגלית, ו״אנגלית מתקדמים ב׳״ נספר כאחד מהם.'}</p>`:''}`}
+ <div class="frm pfrm">${$('#progbox')?`<label><input type="checkbox" data-b="bgu" ${P.bgu?'checked':''}> אני לומד באוניברסיטת בן-גוריון</label>`:''}${bguOn()?`<label><input type="checkbox" data-b="exEng" ${P.exEng?'checked':''}> יש לי פטור מאנגלית (לא צריך ״מתקדמים ב׳״)</label>`:''}</div>`}
 function setBasic(el){const k=el.dataset.b;
  if(k=='start'){setStart(+el.value);P.start=+el.value;calcNow();P.from=P.c.some(e=>e.sem==NOW)?NOW+1:NOW}
  else P[k]=el.type=='checkbox'?el.checked:+el.value;
@@ -1396,7 +1404,7 @@ async function read(files){err='';const say=t=>{const e=box.querySelector('#ttsa
 function request(){const w=cal(sem),dep='המחלקה שלכם'+(window.__PR?'':' (361)');
  return `<h2>מערכת שעות חדשה · ${esc(SEMN(sem))}</h2><p>כדי לבנות מערכת צריך את דוח מערכת השעות העדכני:</p>
  <ol><li>פתחו את <a href="https://bgu4u22.bgu.ac.il/apex/10g/r/general_services/dco?p_lang=en" target="_blank" rel="noopener">דוח מערכות השעות של האוניברסיטה</a>.</li>
- <li>מלאו: <b>Year</b> ${w.y||''} · <b>Semester</b> ${w.t=='Fall'?'1-Fall':'2-Spring'} · <b>Institution</b> Ben-Gurion University of the Negev · <b>Department</b> ${dep} · <b>Degree</b> 1-B.A/B.Sc · <b>General Courses</b> Including.</li>
+ <li>מלאו:<ul class="ttf">${[['Year',w.y||''],['Semester',w.t=='Fall'?'1-Fall':'2-Spring'],['Institution','Ben-Gurion University of the Negev'],['Department',dep],['Degree','1-B.A/B.Sc'],['General Courses','Including']].map(([k,v])=>`<li><b dir="ltr">${k}</b>: <bdi>${v}</bdi></li>`).join('')}</ul></li>
  <li>השאירו ריקים את Path, ‏Specialization ו-Year in degree, ולחצו <b>Display</b>.</li>
  <li>לחצו <b>Ctrl+P</b> ושמרו כ-PDF (בטלפון: שיתוף ← הדפסה ← שמירה כ-PDF).</li>
  <li>העלו כאן את הקובץ. אם יש לכם קורסים ממחלקה אחרת שלא מופיעים בו, אפשר להעלות גם את הדוח שלה.</li></ol>
@@ -1425,7 +1433,7 @@ function grid(r){const mine=r.picked.flatMap(p=>p.g.m.map(m=>({code:p.code,p,m})
  ${days.map(d=>{const L=all.filter(x=>x.m[0]==d).sort((a,b)=>a.m[1]-b.m[1]);const ends=[];L.forEach(x=>{let k=ends.findIndex(e=>e<=x.m[1]);if(k<0)k=ends.length;ends[k]=x.m[2];x.k=k});const n=Math.max(1,ends.length);
   return `<div class="ttcol" style="flex-grow:${Math.min(n,3)}"><i>${TT_DAYS[d]}</i><div style="height:${(hi-lo)*H}px">${L.map(x=>block(x,n)).join('')}</div></div>`}).join('')}</div>`}
 function peekNote(r){if(!peek)return '';const L=others(r,peek);
- return `<div class="ttpeek"><b>${esc(nm(peek))}: שעות שאינך רשום אליהן</b> <button data-ttunpeek>הסתר</button>${L.length?L.map(o=>`<div>${TT_TYPE[o.type]} ${o.nos.join(', ')} · ${TT_DAYS[o.m[0]]} ${rng(o.m[1],o.m[2])}${o.who.length?' · '+esc(o.who.join(', ')):''}</div>`).join(''):'<div>אין בדוח שעות נוספות לקורס הזה.</div>'}</div>`}
+ return `<div class="ttpeek"><button data-ttunpeek aria-label="סגירה">✕</button><h3>${esc(nm(peek))}</h3><p class="csum">שעות שאינך רשום אליהן</p>${L.length?L.map(o=>`<div>${TT_TYPE[o.type]} ${o.nos.join(', ')} · ${TT_DAYS[o.m[0]]} ${rng(o.m[1],o.m[2])}${o.who.length?' · '+esc(o.who.join(', ')):''}</div>`).join(''):'<div>אין בדוח שעות נוספות לקורס הזה.</div>'}</div>`}
 function result(){const r=res.list[at];if(!r)return '<h2>לא נמצאה מערכת</h2><button data-ttedit>חזרה לבחירה</button>';
  return `<h2>המערכת שלך</h2><div class="ttnav"><button data-ttmove="-1" ${at?'':'disabled'}>הקודמת</button><b>אפשרות ${at+1} מתוך ${res.list.length}</b><button data-ttmove="1" ${at<res.list.length-1?'':'disabled'}>הבאה</button><button data-ttedit>שינוי בחירות</button></div>
  ${r.clash?`<p class="warn">⚠ אין מערכת בלי התנגשויות עם הבחירות האלה. כאן יש חפיפה של ${r.clash} שעות.</p>`:''}
@@ -1452,9 +1460,9 @@ const st=document.createElement('style');st.textContent=`#plan>#tt{grid-column:1
 .ttcard{max-width:900px;margin:0 auto;line-height:1.6}.ttcard h2{margin:4px 0 10px}.ttsem{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .ttfile{display:block;border:2px dashed var(--line);border-radius:10px;padding:14px;margin:10px 0;font-weight:700}.ttfile input{display:block;margin-top:6px;max-width:100%}
 .ttc{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}.ttc>button{float:left;font-size:12px}.ttc label{display:block;font-size:13.5px;margin-top:4px}.ttc select,.ttadd input{display:block;width:100%;max-width:100%;padding:6px;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
-.ttpref{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}.ttgo{font-weight:700;padding:10px 26px}.ttnav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ttf{margin:2px 0 4px;padding-inline-start:18px}.ttpref{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}.ttgo{font-weight:700;padding:10px 26px}.ttnav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ttgrid{display:flex;direction:rtl;gap:2px;overflow-x:auto}.ttcol{flex:1;min-width:62px}.ttcol>i{display:block;height:22px;text-align:center;font-style:normal;font-weight:700}.ttcol>div{position:relative;border-top:1px solid var(--line);background:repeating-linear-gradient(transparent 0 45px,var(--line) 45px 46px)}.tth{flex:0 0 38px;min-width:38px}.tth span{position:absolute;font-size:11px;color:var(--mut)}
-.ttb{position:absolute;overflow:hidden;border-radius:6px;padding:2px 3px;font-size:10.5px;line-height:1.25;background:hsl(var(--h) 70% 85%);color:#111;border:1px solid hsl(var(--h) 50% 50%);box-sizing:border-box}.ttb b{display:block}.ttb{cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}.ttg{background:hsl(var(--h) 70% 94%);border:2px dashed hsl(var(--h) 55% 42%)}.ttpeek{border:1px dashed var(--mut);border-radius:10px;padding:8px 10px;margin:10px 0;font-size:13.5px}.ttpeek button{font-size:12px}
+.ttb{position:absolute;overflow:hidden;border-radius:6px;padding:2px 3px;font-size:10.5px;line-height:1.25;background:hsl(var(--h) 70% 85%);color:#111;border:1px solid hsl(var(--h) 50% 50%);box-sizing:border-box}.ttb b{display:block}.ttb{cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}.ttg{background:hsl(var(--h) 70% 94%);border:2px dashed hsl(var(--h) 55% 42%)}.ttpeek{border:1px dashed var(--mut);border-radius:10px;padding:8px 10px;margin:10px 0;font-size:13.5px}.ttpeek h3{margin:0;font-size:19px}.ttpeek>button{float:left;border:0;background:none;font-size:18px}.ttpeek>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px}@media (min-width:1000px){body:has(#plan[data-view=tt] .ttpeek){padding-left:340px}.ttpeek{position:fixed;left:0;top:0;bottom:0;width:340px;box-sizing:border-box;overflow:auto;margin:0;padding:14px 16px;border:0;border-right:1px solid var(--line);border-radius:0;background:var(--card);box-shadow:4px 0 22px #0003;z-index:90}}
 .ttcard table{width:100%;border-collapse:collapse;font-size:13.5px}.ttcard td{border-bottom:1px solid var(--line);padding:5px;vertical-align:top}`;document.head.append(st);
 })();
 </script>
