@@ -1383,38 +1383,56 @@ const cal=s=>{const t=SEMY(s),y=Object.keys(HEB).find(k=>t.includes(k));return {
 const TERM={Fall:'א׳',Spring:'ב׳',Summer:'קיץ'},hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const rng=(a,b)=>'\u2066'+hm(a)+'–'+hm(b)+'\u2069';
 const when=g=>g.m.length?g.m.map(m=>TT_DAYS[m[0]]+' '+rng(m[1],m[2])).join(', '):'בלי שעה בדוח';
-let sem=null,step=1,codes=[],res=null,at=0,err='',peek=null,shown=1,tap={t:0};
+let sem=null,step=1,codes=[],res=null,at=0,err='',peek=null,shown=1,tap={t:0},built='';
 const box=document.createElement('div');box.id='tt';box.className='mg mg-tt';document.getElementById('plan').append(box);
 const D=()=>DB.sems[sem];
-const nm=c=>{try{return name(c)!=c?name(c):D().c[c].n}catch(e){return D().c[c]?.n||c}};
+const BUILT=window.TT_BUILTIN||[],builtin=s=>{const w=cal(s);return BUILT.find(b=>b.sem.y==w.y&&b.sem.t==w.t)};
+/* every course known for the open semester; an uploaded report wins over the built-in one */
+const C=()=>{const d=D(),b=BUILT.find(x=>x.sem.y==d.sem.y&&x.sem.t==d.sem.t);return b?{...b.c,...d.c}:d.c};
+function ensure(){const b=builtin(sem),d=D();if(b&&(!d||!Object.keys(d.c).length&&(d.sem.y!=b.sem.y||d.sem.t!=b.sem.t)))DB.sems[sem]={sem:b.sem,c:{},dept:[],date:'',fix:{},off:[],added:[]}}
+const source=()=>{const d=D(),b=BUILT.find(x=>x.sem.y==d.sem.y&&x.sem.t==d.sem.t);return [...new Set([...(b?[b.dept+' (מובנה באתר)']:[]),...d.dept])].join(', ')+(d.date?' · הועלה ב-'+d.date:'')};
+const nm=c=>{let n=c;try{n=name(c)}catch(e){}return n!=c?n:(D()&&C()[c]?.n)||c};
 const planned=()=>[...new Set(A.P.c.filter(e=>e.sem==sem&&e.st=='plan'&&/^\d{8}$/.test(e.code)).map(e=>e.code))];
-const reset=s=>{sem=s;step=1;res=null;err='';peek=null;draw()};
-window.ttOpen=s=>{reset(s??sem??Math.floor(A.NOW)+1);window.goView('tt')};
-/* coming back to the tab keeps what is on the screen */
-window.ttShow=()=>{if(sem===null)reset(Math.floor(A.NOW)+1)};
+/* the planned courses of the semester, plus what was added here, minus what was removed here */
+const courses=()=>{const all=C();return [...new Set([...planned(),...(D().added||[])])].filter(c=>all[c]&&!(D().off||[]).includes(c))};
+const sig=()=>planned().slice().sort().join();
+function approved(){const ok=D().ok;if(!ok)return null;const all=C(),picked=ok.picked.map(([code,type,no])=>({code,type,g:all[code]?.g[type+' '+no]}));
+ if(!picked.length||picked.some(p=>!p.g)){delete D().ok;keep();return null}
+ return {picked,...ttScore(picked,DB.pref),clash:clashes(picked).reduce((t,c)=>t+c.h,0)}}
+function clashes(picked){const L=picked.flatMap(p=>p.g.m.map(m=>({p,m}))),out=[];L.forEach((a,i)=>L.slice(i+1).forEach(b=>{if(a.p!=b.p&&ttOver(a.m,b.m))out.push({a:a.p,b:b.p,d:a.m[0],s:Math.max(a.m[1],b.m[1]),e:Math.min(a.m[2],b.m[2]),h:(Math.min(a.m[2],b.m[2])-Math.max(a.m[1],b.m[1]))/60})}));return out}
+/* the approved timetable if there is one, otherwise a suggestion from the plan */
+function load(){peek=null;err='';ensure();if(!D()){step=1;res=null;return}
+ const r=approved();if(r){codes=[...new Set(r.picked.map(p=>p.code))];res={list:[r]};at=0;step=3;return}
+ codes=courses();if(codes.length)make();else{res=null;step=2}}
+function make(){res=ttBuild(C(),codes,D().fix||{},DB.pref);at=0;peek=null;built=sig();step=3;keep()}
+const first=()=>{const n=Math.floor(A.NOW);return [n+1,n].find(s=>DB.sems[s]||builtin(s))??n+1};
+const reset=s=>{sem=s;load();draw()};
+window.ttOpen=s=>{reset(s??sem??first());window.goView('tt')};
+/* coming back to the tab keeps what is on the screen, unless the plan changed meanwhile */
+window.ttShow=()=>{if(sem===null)reset(first());else if(step==3&&D()&&(D().ok||sig()!=built)){const i=at,same=sig()==built;load();if(same&&res&&res.list[i])at=i;draw()}else if(step==2){codes=courses();draw()}};
 const picker=()=>{const first=Math.floor(A.NOW),list=[...new Set([...Array.from({length:8},(_,i)=>first+i),sem])].sort((a,b)=>a-b);return `<div class="ttsem"><label>סמסטר <select data-ttsem>${list.map(s=>`<option value="${s}" ${s==sem?'selected':''}>${esc(SEMN(s))}</option>`).join('')}</select></label>${step>1?'<button data-ttback>מערכת חדשה</button>':''}</div>`};
-function start(){codes=(D().codes||planned()).filter(c=>D().c[c]);planned().forEach(c=>{if(D().c[c]&&!codes.includes(c)&&!(D().off||[]).includes(c))codes.push(c)});step=2;draw()}
-function build(){D().codes=codes;keep();res=ttBuild(D().c,codes,D().fix||{},DB.pref);at=0;peek=null;step=3;draw()}
+function start(){load();draw()}
+function build(){delete D().ok;make();draw()}
 async function read(files){err='';const say=t=>{const e=box.querySelector('#ttsay');if(e)e.textContent=t};
  try{const got=[];for(const f of files){say('קורא את '+f.name);const r=ttParse(await window.BGU.pdfPages(f,say));if(!r.sem||!Object.keys(r.c).length)throw new Error('zz');got.push(r)}
   if(got.some(r=>r.sem.y!=got[0].sem.y||r.sem.t!=got[0].sem.t)){err='הקבצים הם של סמסטרים שונים. העלו דוחות של אותו סמסטר.';return draw()}
   const old=D(),same=old&&old.sem.y==got[0].sem.y&&old.sem.t==got[0].sem.t,c=same?{...old.c}:{};got.forEach(r=>Object.assign(c,r.c));
-  DB.sems[sem]={sem:got[0].sem,c,dept:[...new Set([...(same?old.dept:[]),...got.map(r=>r.dept)])],date:new Date().toLocaleDateString('he-IL'),fix:same?old.fix:{},codes:same?old.codes:null,off:same?old.off:[]};keep();start()}
+  DB.sems[sem]={sem:got[0].sem,c,added:same?old.added:[],dept:[...new Set([...(same?old.dept:[]),...got.map(r=>r.dept)])],date:new Date().toLocaleDateString('he-IL'),fix:same?old.fix:{},off:same?old.off:[]};keep();start()}
  catch(e){err=e.message=='zz'?'זה לא נראה כמו דוח מערכת שעות. ודאו ששמרתם את הדף עצמו כ-PDF.':'לא הצלחנו לקרוא את הקובץ. בדקו את החיבור לאינטרנט ונסו שוב.';draw()}}
 function request(){const w=cal(sem),dep='המחלקה שלכם'+(window.__PR?'':' (361)');
- return `<h2>מערכת שעות חדשה · ${esc(SEMN(sem))}</h2><p>כדי לבנות מערכת צריך את דוח מערכת השעות העדכני:</p>
+ return `<h2>מערכת שעות חדשה · ${esc(SEMN(sem))}</h2>${builtin(sem)?`<p><b>הדוח של מחלקה ${esc(builtin(sem).dept.slice(0,3))} לסמסטר הזה כבר מובנה באתר.</b> העלאה נדרשת רק לקורסים ממחלקה אחרת, או אם השעות התעדכנו.</p>`:''}${planned().length?`<p>ההצעה נבנית לפי הקורסים שתכננתם לסמסטר: <b>${planned().map(c=>esc(name(c))).join(', ')}</b>.</p>`:''}<p>כדי לבנות מערכת צריך את דוח מערכת השעות העדכני:</p>
  <ol><li>פתחו את <a href="https://bgu4u22.bgu.ac.il/apex/10g/r/general_services/dco?p_lang=en" target="_blank" rel="noopener">דוח מערכות השעות של האוניברסיטה</a>.</li>
  <li>מלאו:<ul class="ttf">${[['Year',w.y||''],['Semester',w.t=='Fall'?'1-Fall':'2-Spring'],['Institution','Ben-Gurion University of the Negev'],['Department',dep],['Degree','1-B.A/B.Sc'],['General Courses','Including']].map(([k,v])=>`<li><b dir="ltr">${k}</b>: <bdi>${v}</bdi></li>`).join('')}</ul></li>
  <li>השאירו ריקים את Path, ‏Specialization ו-Year in degree, ולחצו <b>Display</b>.</li>
  <li>לחצו <b>Ctrl+P</b> ושמרו כ-PDF (בטלפון: שיתוף ← הדפסה ← שמירה כ-PDF).</li>
  <li>העלו כאן את הקובץ. אם יש לכם קורסים ממחלקה אחרת שלא מופיעים בו, אפשר להעלות גם את הדוח שלה.</li></ol>
  <label class="ttfile">העלאת הדוח (PDF)<input type="file" accept="application/pdf" multiple data-ttf></label>
- ${D()?`<button data-ttold>להמשיך עם הדוח מ-${esc(D().date)}</button>`:''}<p id="ttsay"></p>${err?`<p class="warn">${esc(err)}</p>`:''}<p class="csum">הדוח נקרא בדפדפן שלכם ונשמר רק במכשיר הזה. שעות עשויות להשתנות, בדקו לפני הרישום.</p>`}
-function choose(){const d=D(),w=cal(sem),missing=planned().filter(c=>!d.c[c]),slots=ttSlots(d.c,codes,{});
- return `<h2>מה נכנס למערכת</h2><p class="csum">דוח: ${esc(d.dept.join(', '))} · ${d.sem.y} ${TERM[d.sem.t]} · הועלה ב-${esc(d.date)} </p>
+ ${D()||builtin(sem)?`<button data-ttold>${D()?.date?'להמשיך עם הדוחות ('+esc(D().date)+')':'להמשיך עם הדוח המובנה'}</button>`:''}<p id="ttsay"></p>${err?`<p class="warn">${esc(err)}</p>`:''}<p class="csum">הדוח נקרא בדפדפן שלכם ונשמר רק במכשיר הזה. שעות עשויות להשתנות, בדקו לפני הרישום.</p>`}
+function choose(){codes=courses();const d=D(),all=C(),w=cal(sem),missing=planned().filter(c=>!all[c]),slots=ttSlots(all,codes,{});
+ return `<h2>מה נכנס למערכת</h2><p class="csum">דוח: ${esc(source())} · ${d.sem.y} ${TERM[d.sem.t]}</p>
  ${d.sem.y!=w.y||d.sem.t!=w.t?`<p class="warn">⚠ הדוח הוא של סמסטר ${TERM[d.sem.t]} ${d.sem.y}, ולא של ${esc(SEMN(sem))}.</p>`:''}
  ${missing.length?`<p class="warn">לא נמצאו בדוח: ${missing.map(c=>esc(name(c))+' ('+c+')').join(', ')}. אפשר להעלות גם את הדוח של המחלקה שלהם.</p>`:''}
- <div class="ttadd"><input list="ttall" placeholder="הוספת קורס מהדוח: שם או מספר" data-ttadd><datalist id="ttall">${Object.keys(d.c).map(c=>`<option value="${c} ${esc(nm(c))}">`).join('')}</datalist></div>
+ <div class="ttadd"><input list="ttall" placeholder="הוספת קורס מהדוח: שם או מספר" data-ttadd><datalist id="ttall">${Object.keys(all).map(c=>`<option value="${c} ${esc(nm(c))}">`).join('')}</datalist></div>
  ${codes.length?'':'<p>אין עדיין קורסים. הוסיפו קורס מהדוח.</p>'}
  ${codes.map(c=>`<div class="ttc"><b>${esc(nm(c))}</b> <span class="csum">${c}</span><button data-ttdel="${c}">הסר</button>
   ${slots.filter(s=>s.code==c).map(s=>s.all.length>1?`<label>${TT_TYPE[s.type]}<select data-ttfix="${c} ${s.type}"><option value="">לא משנה (${s.all.length} קבוצות)</option>${s.all.map(g=>`<option value="${g.no}" ${(d.fix||{})[c+' '+s.type]===String(g.no)?'selected':''}>${g.no} · ${when(g)}${g.who[0]?' · '+esc(g.who[0]):''}</option>`).join('')}</select></label>`:`<div class="csum">${TT_TYPE[s.type]}: ${when(s.all[0])}</div>`).join('')}</div>`).join('')}
@@ -1422,7 +1440,7 @@ function choose(){const d=D(),w=cal(sem),missing=planned().filter(c=>!d.c[c]),sl
  <button class="ttgo" data-ttgo ${codes.length?'':'disabled'}>בנה מערכת</button>`}
 /* every meeting of the course that is not in the shown timetable, one entry per time */
 function others(r,code){const mine=r.picked.filter(p=>p.code==code),out={};
- Object.values(D().c[code]?.g||{}).forEach(g=>{if(mine.some(p=>p.g.type==g.type&&p.g.no==g.no))return;g.m.forEach(m=>{const k=g.type+'|'+m.slice(0,3),o=out[k]||(out[k]={m,type:g.type,nos:[],who:[]});o.nos.push(g.no);g.who.forEach(w=>{if(!o.who.includes(w))o.who.push(w)})})});
+ Object.values(C()[code]?.g||{}).forEach(g=>{if(mine.some(p=>p.g.type==g.type&&p.g.no==g.no))return;g.m.forEach(m=>{const k=g.type+'|'+m.slice(0,3),o=out[k]||(out[k]={m,type:g.type,nos:[],who:[]});o.nos.push(g.no);g.who.forEach(w=>{if(!o.who.includes(w))o.who.push(w)})})});
  return Object.values(out).sort((a,b)=>a.m[0]-b.m[0]||a.m[1]-b.m[1])}
 function grid(r){const mine=r.picked.flatMap(p=>p.g.m.map(m=>({code:p.code,p,m}))),ghost=peek?others(r,peek).map(o=>({code:peek,o,m:o.m})):[],all=[...mine,...ghost];if(!all.length)return '<p>אין בקורסים האלה שעות בדוח.</p>';
  const lo=Math.floor(Math.min(...all.map(x=>x.m[1]))/60),hi=Math.ceil(Math.max(...all.map(x=>x.m[2]))/60),H=46,col=c=>codes.indexOf(c)*67%360;
@@ -1435,9 +1453,13 @@ function grid(r){const mine=r.picked.flatMap(p=>p.g.m.map(m=>({code:p.code,p,m})
 function peekNote(r){if(!peek)return '';const L=others(r,peek);
  return `<div class="ttpeek"><button data-ttunpeek aria-label="סגירה">✕</button><h3>${esc(nm(peek))}</h3><p class="csum">שעות שאינך רשום אליהן</p>${L.length?L.map(o=>`<div>${TT_TYPE[o.type]} ${o.nos.join(', ')} · ${TT_DAYS[o.m[0]]} ${rng(o.m[1],o.m[2])}${o.who.length?' · '+esc(o.who.join(', ')):''}</div>`).join(''):'<div>אין בדוח שעות נוספות לקורס הזה.</div>'}</div>`}
 function result(){const r=res.list[at];if(!r)return '<h2>לא נמצאה מערכת</h2><button data-ttedit>חזרה לבחירה</button>';
- return `<h2>המערכת שלך</h2><div class="ttnav"><button data-ttmove="-1" ${at?'':'disabled'}>הקודמת</button><b>אפשרות ${at+1} מתוך ${res.list.length}</b><button data-ttmove="1" ${at<res.list.length-1?'':'disabled'}>הבאה</button><button data-ttedit>שינוי בחירות</button></div>
- ${r.clash?`<p class="warn">⚠ אין מערכת בלי התנגשויות עם הבחירות האלה. כאן יש חפיפה של ${r.clash} שעות.</p>`:''}
- <p class="csum">${r.days} ימי לימוד · ${r.gaps} שעות חלון</p><p class="csum">לחיצה כפולה על קורס מציגה (במקווקו) גם את שאר השעות שלו.</p>${grid(r)}${peekNote(r)}
+ const ok=!!D().ok,all=C(),missing=planned().filter(c=>!all[c]),who=p=>esc(nm(p.code))+' ('+TT_TYPE[p.type]+' '+p.g.no+')';
+ return `<h2>${ok?'✓ המערכת שאישרת':'הצעה לפי התכנון שלך'}</h2>${ok?'':`<p class="csum">עברו על ההצעה ולחצו "אישור המערכת".</p>`}
+ <div class="ttnav">${ok?'':`<button class="ttok" data-ttok>✓ אישור המערכת</button>`}${res.list.length>1?`<button data-ttmove="-1" ${at?'':'disabled'}>הקודמת</button><b>אפשרות ${at+1} מתוך ${res.list.length}</b><button data-ttmove="1" ${at<res.list.length-1?'':'disabled'}>הבאה</button>`:''}<button data-ttedit>שינוי בחירות</button>${ok?'<button data-ttredo>הצעה חדשה</button>':''}</div>
+ ${ok&&D().ok.sig!=sig()?'<p class="warn">⚠ התכנון של הסמסטר השתנה מאז שאישרת. לחצו "הצעה חדשה".</p>':''}
+ ${r.clash?`<div class="warn">⚠ אין מערכת בלי חפיפות עם הקורסים והבחירות האלה. זו עם הכי פחות (${r.clash} שעות):${clashes(r.picked).map(c=>`<div>${TT_DAYS[c.d]} ${rng(c.s,c.e)}: ${who(c.a)} מול ${who(c.b)}</div>`).join('')}</div>`:''}
+ ${missing.length?`<p class="warn">לא נמצאו בדוח ולא נכנסו למערכת: ${missing.map(c=>esc(name(c))+' ('+c+')').join(', ')}. אפשר להעלות את הדוח של המחלקה שלהם דרך "מערכת חדשה".</p>`:''}
+ <p class="csum">${r.days} ימי לימוד · ${r.gaps} שעות חלון · דוח: ${esc(source())}<br>לחיצה כפולה על קורס מציגה (במקווקו) גם את שאר השעות שלו.</p>${grid(r)}${peekNote(r)}
  <h3>לרישום</h3><table>${r.picked.slice().sort((a,b)=>a.code.localeCompare(b.code)).map(p=>`<tr><td>${esc(nm(p.code))}<br><span class="csum">${p.code}</span></td><td>${TT_TYPE[p.type]} <b>${p.g.no}</b>${p.g.alt?.length?`<br><span class="csum">באותה שעה גם: ${p.g.alt.join(', ')}</span>`:''}</td><td>${when(p.g)}<br><span class="csum">${esc(p.g.who.join(', '))}</span></td></tr>`).join('')}</table>`}
 function draw(){box.innerHTML=`<div class="ttcard">${picker()}${step==1?request():step==2?choose():result()}</div>`;if(step!=shown&&document.getElementById('plan').dataset.view=='tt')scrollTo(0,0);shown=step}
 const toggle=c=>{const y=scrollY;peek=peek==c?null:c;draw();scrollTo(0,y)};
@@ -1446,21 +1468,21 @@ box.onclick=e=>{const b=e.target.closest('[data-ttpeek]');
  /* two quick taps, so that it works with a mouse and with a finger */
  if(b){const c=b.dataset.ttpeek,now=Date.now();if(tap.c==c&&now-tap.t<500){tap={t:0};toggle(c)}else tap={c,t:now};return}
  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
- if('ttold' in d)start();else if('ttback' in d){step=1;err='';draw()}else if('ttgo' in d)build();else if('ttedit' in d){step=2;draw()}
- else if('ttunpeek' in d)toggle(peek);else if('ttmove' in d){at+=+d.ttmove;draw()}else if('ttdel' in d){codes=codes.filter(c=>c!=d.ttdel);D().off=[...new Set([...(D().off||[]),d.ttdel])];D().codes=codes;keep();draw()}};
+ if('ttold' in d)start();else if('ttback' in d){step=1;err='';draw()}else if('ttok' in d){D().ok={picked:res.list[at].picked.map(p=>[p.code,p.type,p.g.no]),sig:sig()};keep();load();draw()}else if('ttredo' in d){delete D().ok;keep();load();draw()}else if('ttgo' in d)build();else if('ttedit' in d){step=2;draw()}
+ else if('ttunpeek' in d)toggle(peek);else if('ttmove' in d){at+=+d.ttmove;draw()}else if('ttdel' in d){D().off=[...new Set([...(D().off||[]),d.ttdel])];D().added=(D().added||[]).filter(c=>c!=d.ttdel);keep();draw()}};
 box.onchange=e=>{const t=e.target,d=t.dataset;
  if('ttsem' in d)reset(+t.value);
  else if('ttf' in d){if(t.files.length)read([...t.files])}
  else if('ttfix' in d){D().fix={...D().fix,[d.ttfix]:t.value};keep()}
  else if('ttpref' in d){DB.pref[d.ttpref]=t.checked;keep()}
- else if('ttadd' in d){const c=(t.value.match(/^\d{8}/)||[])[0];if(c&&D().c[c]&&!codes.includes(c)){codes.push(c);D().off=(D().off||[]).filter(x=>x!=c);D().codes=codes;keep();draw()}}};
+ else if('ttadd' in d){const c=(t.value.match(/^\d{8}/)||[])[0];if(c&&C()[c]&&!codes.includes(c)){D().added=[...new Set([...(D().added||[]),c])];D().off=(D().off||[]).filter(x=>x!=c);keep();draw()}}};
 const tab=document.querySelector('#mnav [data-m=tt]');
 const vis_=()=>{tab.hidden=!bguOn()};if(document.getElementById('plan').dataset.view=='tt')ttShow();vis_();new MutationObserver(vis_).observe(document.getElementById('sems'),{childList:true});
 const st=document.createElement('style');st.textContent=`#plan>#tt{grid-column:1/-1;width:100%;padding-top:10px}
 .ttcard{max-width:900px;margin:0 auto;line-height:1.6}.ttcard h2{margin:4px 0 10px}.ttsem{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .ttfile{display:block;border:2px dashed var(--line);border-radius:10px;padding:14px;margin:10px 0;font-weight:700}.ttfile input{display:block;margin-top:6px;max-width:100%}
 .ttc{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}.ttc>button{float:left;font-size:12px}.ttc label{display:block;font-size:13.5px;margin-top:4px}.ttc select,.ttadd input{display:block;width:100%;max-width:100%;padding:6px;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
-.ttf{margin:2px 0 4px;padding-inline-start:18px}.ttpref{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}.ttgo{font-weight:700;padding:10px 26px}.ttnav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ttf{margin:2px 0 4px;padding-inline-start:18px}.ttok{background:#2e8b4a;color:#fff;border:0;font-weight:700;padding:9px 22px;border-radius:10px;cursor:pointer}.ttpref{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}.ttgo{font-weight:700;padding:10px 26px}.ttnav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ttgrid{display:flex;direction:rtl;gap:2px;overflow-x:auto}.ttcol{flex:1;min-width:62px}.ttcol>i{display:block;height:22px;text-align:center;font-style:normal;font-weight:700}.ttcol>div{position:relative;border-top:1px solid var(--line);background:repeating-linear-gradient(transparent 0 45px,var(--line) 45px 46px)}.tth{flex:0 0 38px;min-width:38px}.tth span{position:absolute;font-size:11px;color:var(--mut)}
 .ttb{position:absolute;overflow:hidden;border-radius:6px;padding:2px 3px;font-size:10.5px;line-height:1.25;background:hsl(var(--h) 70% 85%);color:#111;border:1px solid hsl(var(--h) 50% 50%);box-sizing:border-box}.ttb b{display:block}.ttb{cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}.ttg{background:hsl(var(--h) 70% 94%);border:2px dashed hsl(var(--h) 55% 42%)}.ttpeek{border:1px dashed var(--mut);border-radius:10px;padding:8px 10px;margin:10px 0;font-size:13.5px}.ttpeek h3{margin:0;font-size:19px}.ttpeek>button{float:left;border:0;background:none;font-size:18px}.ttpeek>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px}@media (min-width:1000px){body:has(#plan[data-view=tt] .ttpeek){padding-left:340px}.ttpeek{position:fixed;left:0;top:0;bottom:0;width:340px;box-sizing:border-box;overflow:auto;margin:0;padding:14px 16px;border:0;border-right:1px solid var(--line);border-radius:0;background:var(--card);box-shadow:4px 0 22px #0003;z-index:90}}
 .ttcard table{width:100%;border-collapse:collapse;font-size:13.5px}.ttcard td{border-bottom:1px solid var(--line);padding:5px;vertical-align:top}`;document.head.append(st);
