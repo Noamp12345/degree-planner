@@ -1099,8 +1099,9 @@ window.__pl={get P(){return P},suggest,problems,buckets,gradeAvg,records,syncFor
 <footer style="text-align:center;padding:16px;color:var(--mut);border-top:1px solid var(--line)"><div>כלי עזר לתכנון בלבד, אינו מסמך רשמי. יש לאמת כל החלטה אקדמית מול המחלקה ותוכנית הלימודים הרשמית.</div>© NP</footer><style>
 #mchips{display:none}
 #basics{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
-#themebtn{position:absolute;top:8px;right:12px;z-index:30;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:17px;line-height:1;cursor:pointer}
-#account{padding-right:56px!important}
+#themesw{position:absolute;top:8px;right:12px;z-index:30;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);font-size:13px}
+#account{padding-right:150px!important;min-height:44px}
+@media (max-width:600px){#themesw{padding:0 8px}#themesw b{display:none}#account{padding-right:100px!important}}
 .tabs{display:none!important}
 #mnav{display:flex;gap:8px;max-width:1440px;margin:12px auto 0;padding:0 20px}
 #mnav button{font-weight:700;cursor:pointer;padding:7px 18px}#mnav button i{display:none}#mnav button.on{background:var(--ink);color:var(--bg)}
@@ -1276,12 +1277,13 @@ table();tracks();
  /* sync, appearance and install sit on the settings tab */
  const basics=document.createElement('div');basics.id='basics';basics.className='box';
  basics.append(...[$('#dark')?.closest('label'),$('#inst'),$('#sync')].filter(Boolean));plan.querySelector('.simbar').after(basics);document.dispatchEvent(new Event('basics'));
- /* a light/dark button at the top of every tab, next to the switch in the settings */
- {const d=$('#dark'),b=document.createElement('button');if(d){b.id='themebtn';b.type='button';
-  const paint=()=>{b.textContent=d.checked?'☀️':'🌙';b.title=d.checked?'מעבר למצב בהיר':'מעבר למצב כהה';b.setAttribute('aria-label',b.title)};
-  b.onclick=()=>d.click();d.addEventListener('change',paint);
+ /* a light/dark switch at the top of every tab, in step with the one in the settings */
+ {const d=$('#dark'),w=document.createElement('label');if(d){w.id='themesw';w.className='sw';
+  w.innerHTML='🌙 <b>מצב כהה</b><input type="checkbox" role="switch" aria-label="מצב כהה" autocomplete="off"><span></span>';
+  const t=w.querySelector('input'),paint=()=>{t.checked=d.checked};
+  t.onchange=()=>d.click();d.addEventListener('change',paint);
   new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-mode']});
-  matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>setTimeout(paint));document.body.append(b);paint()}}
+  matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>setTimeout(paint));document.body.append(w);paint()}}
  for(const el of plan.children){if(el.matches('style,#sum,#chk,#chkback,#start,#ghead'))continue;
   const g=el.id=='basics'||el.id=='impbox'||el.id=='progbox'||el.querySelector('#n_msg,#pass')?'set':el.matches('.simbar')?'sems':el.id=='reqbox'||el.querySelector('#blocked')?'req':el.classList.contains('semui')||el===addForm||el===heading||el===sems||el.id=='offbox'?'sems':'plan';el.classList.add('mg','mg-'+g)}
  $('#adds').closest('label').classList.add('madd');
