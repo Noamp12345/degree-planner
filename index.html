@@ -160,6 +160,7 @@ addEventListener('resize',()=>{draw();paint()});render();
 .pmenu svg{position:static;width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.pmenu svg *{fill:none!important;stroke:currentColor!important;stroke-width:1.8!important;opacity:1!important}.pmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}.pmenu input{width:100%;box-sizing:border-box;margin:4px 0}
 .dload{font-size:12px;color:var(--mut);text-align:center;margin:2px 0 6px}.dload.heavy{color:#c98a00;font-weight:700}
 .dcmp{overflow-x:auto}.dcmp h3{margin:0 0 6px}.dcmp table{border-collapse:collapse;width:100%;font-size:13.5px}.dcmp td,.dcmp th{border-bottom:1px solid var(--line);padding:5px 8px;text-align:start}.dcmp tr.diff td{font-weight:700}.dcmp .dbtns{margin-top:8px}
+.obox h3{margin-top:0}.orow{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:8px 0}.obox ul{margin:4px 0;padding-inline-start:18px}.dtracks{margin-top:18px}.dtracks h3{margin:0}button.fill{font-weight:700}#plan .dtracks button.pk{border:0;cursor:pointer;min-height:28px;padding:2px 10px}
 </style>
 <div class="box simbar"><label class="sw">⚗ <b>סימולציית ציונים</b><input type="checkbox" role="switch" id="sim" autocomplete="off"><span></span></label><label class="sw">🌙 <b>מצב כהה</b><input type="checkbox" role="switch" id="dark" autocomplete="off"><span></span></label><button id="inst" hidden></button><div id="sync"></div><div id="simmsg"></div></div>
 <style>
@@ -463,7 +464,7 @@ const RULE=__PR.RULE;
 const ALLMAND={};
 function trackReq(k){const t=T[k],r=RULE[k];const list=r.list.split(' ').filter(Boolean);return{core:t.core,must:ALLMAND[k]||[],min:r.min,list,lab:t.lab}}
 /* suggestion */
-function suggest(){ed=null;
+function suggest(quiet){ed=null;
  const start=P.from,fixed=P.c.filter(e=>e.sem<start||e.st!='plan'||e.sem%1),have=new Set(fixed.map(e=>e.code).filter(c=>okBy(fixed.filter(x=>x.code==c))));
  const improve=P.c.filter(e=>e.sem>=start&&e.st=='plan'&&have.has(e.code));
  const old={},appr={},keepG={};P.c.filter(e=>e.sem>=start&&e.st=='plan'&&!have.has(e.code)).forEach(e=>{old[e.code]=e.sem;appr[e.code]=e.ap;keepG[e.code]=e});
@@ -511,6 +512,7 @@ function suggest(){ed=null;
    const w=grp.reduce((a,x)=>a+info(x).cr,0);if(load+w>P.max)continue;
    grp.forEach(x=>{now.add(x)});load+=w}
   now.forEach(c=>{left.delete(c);done.add(c);const e=keepG[c];placed.push({code:c,sem:s,grade:e&&e.sem==s?e.grade:null,st:'plan',ap:!!appr[c]});maxS=s});s++}
+ if(quiet)return {placed,left:[...left]};
  const has=e=>P.c.some(x=>x.code==e.code&&x.sem==e.sem);
  P.sugg=placed.filter(e=>!has(e)).map(e=>({code:e.code,sem:e.sem,ap:e.ap,show:false}));P.n=Math.max(P.n,maxS+1);
  let m=`<p class="ok2"><b>ההצעה מוכנה. סיום משוער: ${SEMN(maxS)}, בערך ב־<bdi>${endDate(maxS)}</bdi>.</b><br><small>התאריך הוא הערכה לפי סוף הלימודים בסמסטר, לא כולל תקופת בחינות.</small></p>`;
@@ -544,17 +546,17 @@ function reqCard(G){const g=G.filter(x=>x.n>0),n=g.length,dn=g.filter(x=>x.d>=x.
  const el=document.querySelector('#sumreq');if(el)el.textContent=n?`${pn} מתוך ${n} דרישות מתוכננות במלואן`:'';
  const w=(v,x)=>Math.min(100,100*v/x.n);
  return card('req','דרישות התואר',`${pn} מתוך ${n} דרישות מתוכננות במלואן`,state(dn,pn,n),'<p class="rleg"><i class="d"></i>הושלם<i class="p"></i>מתוכנן</p>'+g.map(x=>`<div class="rline"><b>${x.t}</b><div class="rbar2"><i style="width:${w(x.p,x)}%"></i><i style="width:${w(x.d,x)}%"></i></div><span>${x.txt||`הושלם ${num(x.d)} · מתוכנן ${num(x.p)} מתוך ${x.n}${x.u?' '+x.u:''}`}</span>${mark(x.p>=x.n)}</div>${x.note?`<p class="rnote">${x.note}</p>`:''}`).join(''))}
-function trackCards(got,pc,labs){const list=[...new Set([P.p1,P.p2])].map(k=>{const t=trackReq(k);
+function trackCards(got,pc,labs,pick){const list=[...new Set([P.p1,P.p2])].map(k=>{const t=trackReq(k);
   const secs=[[t.core.length>1?'קורסי ליבה חובה':'קורס ליבה חובה',t.core,t.core.length],['קורסי חובה',t.must,t.must.length],
    [`חובת בחירה — יש לבחור לפחות ${t.min} מתוך ${t.list.length} קורסים`,t.list,Math.min(t.min,t.list.length)],
    [`דרישת מעבדה — יש לבחור אחת מתוך ${labs.length} אפשרויות`,t.lab&&t.lab.length?labs:[],1,true]].filter(x=>x[1].length&&x[2]>0);
   if(!secs.length)return '';
   const have=(l,set)=>l.filter(c=>set.has(c)).length,dn=secs.filter(x=>have(x[1],got)>=x[2]).length,pn=secs.filter(x=>have(x[1],pc)>=x[2]).length,n=secs.length;
   const badge=(c,sec)=>got.has(c)?['done','הושלם']:pc.has(c)?['plan','מתוכנן']:sec[3]&&have(sec[1],pc)?['no','חלופה — לא נבחרה']:have(sec[1],pc)>=sec[2]||sec[2]<sec[1].length?['no','לא נבחר']:['miss','חסר'];
-  return card('t'+k,T[k].name,`הושלם <bdi dir="ltr">${dn}/${n}</bdi> · מתוכנן <bdi dir="ltr">${pn}/${n}</bdi>`,state(dn,pn,n),secs.map((x,i)=>{const p=Math.min(x[2],have(x[1],pc)),key=k+':'+i,all=more.has(key),shown=all?x[1]:x[1].filter(c=>got.has(c)||pc.has(c));
-   return `<div class="rg"><div class="rgh"><span>${x[0]}</span><span class="rn"><bdi dir="ltr">${p}/${x[2]}</bdi>${mark(p>=x[2])}</span></div>`+
-    shown.map(c=>{const [cl,tx]=badge(c,x);return `<div class="crow" data-c="${c}"><span><bdi class="code">[${c}]</bdi> ${name(c)}</span><span class="bdg ${cl}">${tx}</span></div>`}).join('')+
-    (all||shown.length<x[1].length?`<button class="rmore" data-more="${key}">${all?'הצג פחות':'הצג את כל '+x[1].length+' הקורסים'}</button>`:'')+'</div>'}).join(''))}).join('');
+  return card((pick?'s':'t')+k,T[k].name,`הושלם <bdi dir="ltr">${dn}/${n}</bdi> · מתוכנן <bdi dir="ltr">${pn}/${n}</bdi>`,state(dn,pn,n),secs.map((x,i)=>{const p=Math.min(x[2],have(x[1],pc)),key=k+':'+i,all=pick||more.has(key),shown=all?x[1]:x[1].filter(c=>got.has(c)||pc.has(c));
+   return `<div class="rg"><div class="rgh"><span>${x[0]}</span><span class="rn"><bdi dir="ltr">${p}/${x[2]}</bdi>${mark(p>=x[2])}</span></div>`+(pick?`<div class="rnote">מתוכנן: <bdi dir="ltr">${p}/${x[2]}</bdi> · הושלם: <bdi dir="ltr">${Math.min(x[2],have(x[1],got))}/${x[2]}</bdi></div>`:'')+
+    shown.map(c=>{const [cl,tx]=badge(c,x);return `<div class="crow" data-c="${c}"><span><bdi class="code">[${c}]</bdi> ${name(c)}</span>${!pick||got.has(c)?`<span class="bdg ${cl}">${tx}</span>`:pc.has(c)?`<button class="bdg plan pk" data-drm="${c}" title="הסרה מהטיוטה">${tx} ✕</button>`:`<button class="bdg pk" data-dadd="${c}" title="הוספה לטיוטה">${tx} +</button>`}</div>`}).join('')+
+    (!pick&&(all||shown.length<x[1].length)?`<button class="rmore" data-more="${key}">${all?'הצג פחות':'הצג את כל '+x[1].length+' הקורסים'}</button>`:'')+'</div>'}).join(''))}).join('');
  return list?'<div class="tracks">'+list+'</div>':''}
 $ && document.querySelector('#pendbar').addEventListener('click',e=>{if(!e.target.closest('[data-pall]'))return;(P.sugg||[]).forEach(g=>{if(g.show&&!inPlan(g))accept(g)});draw2()});
 /* course window: the way to the course, and its details */
@@ -748,14 +750,65 @@ function simDraw(){if(!simEl)return;if(P.draft&&sigOf(P.draft)==planSig()){delet
   const G=degreeGroups().filter(g=>g.n>0),unmet=G.filter(g=>g.p<g.n),planned=records().filter(e=>!failed(e)||P.c.some(x=>x.code==e.code&&x.st=='plan'));
   const cr=num(total(buckets(planned.map(e=>e.code)))+reserve()),byS={};done.forEach(e=>(byS[e.sem]=byS[e.sem]||[]).push(name(e.code)));
   return `<div class="box dhead"><div><h2>סימולציית תכנון</h2><p class="csum">משחקים כאן עם הסמסטרים הבאים. התוכנית עצמה משתנה רק אחרי אישור.</p></div>
-  <div class="dbtns"><button id="dok" class="go" ${changed?'':'disabled'}>✓ אישור תכנון${changed&&warns?` (${warns} אזהרות)`:''}</button><button id="dundo" ${changed?'':'disabled'}>ביטול שינויים</button><button data-bsave>${P.draftB?'שמור מחדש להשוואה':'שמור טיוטה להשוואה'}</button></div>
+  <div class="dbtns"><button id="dok" class="go" ${changed?'':'disabled'}>✓ אישור תכנון${changed&&warns?` (${warns} אזהרות)`:''}</button><button data-dfill class="fill">✨ השלם את שאר הקורסים</button><button data-dauto class="fill">⚡ בנה הכל אוטומטית</button><button id="dundo" ${changed?'':'disabled'}>ביטול שינויים</button><button data-bsave>${P.draftB?'שמור מחדש להשוואה':'שמור טיוטה להשוואה'}</button></div>
   <div class="dsum"><span class="${degTotal&&cr>=degTotal?'yes':'no'}">${cr} / ${degTotal||'?'} נק״ז</span><span class="${unmet.length?'no':'yes'}">${G.length-unmet.length} מתוך ${G.length} דרישות תואר</span><span class="${warns?'no':'yes'}">${warns?warns+' אזהרות בסמסטרים':'כל הסמסטרים תקינים'}</span></div>
   ${unmet.length?`<p class="csum">עדיין חסר: ${unmet.map(g=>g.t).join(', ')}</p>`:''}${stale?'<p class="warn">התוכנית בלשונית הסמסטרים השתנתה מאז שהתחלת. אישור יחליף אותה בטיוטה הזו.</p>':''}${dMsg?`<p class="ok2">${dMsg}</p>`:''}</div>
-  ${compareBox()}
+  ${ackBox()}${overBox()}${compareBox()}
   <details class="ddone"><summary>כבר השלמתי: ${done.length} קורסים, ${doneCr} נק״ז (לא צריך לתכנן אותם)</summary>${Object.keys(byS).sort((a,b)=>a-b).map(s=>`<p><b>${semL(+s)}:</b> ${byS[s].join(', ')}</p>`).join('')}</details>
   <div class="dwrap"><aside id="simside"><div class="dtabs"><button data-dt="mine" class="${dTab=='mine'?'on':''}">החובות שלי</button><button data-dt="other" class="${dTab=='other'?'on':''}">בחירה וליבה נוספים</button></div>${dTab=='mine'?sideMine():sideOther()}</aside>
-  <div class="dmain"><div id="simb">${cols}<button id="dsemadd">+ סמסטר</button></div><p class="csum">גוררים קורסים בין סמסטרים, או מהרשימה לסמסטר. גרירה חזרה לרשימה מסירה. בטלפון: לחיצה ארוכה, או כפתור +.</p></div></div>`});
+  <div class="dmain"><div id="simb">${cols}<button id="dsemadd">+ סמסטר</button></div><p class="csum">גוררים קורסים בין סמסטרים, או מהרשימה לסמסטר. גרירה חזרה לרשימה מסירה. בטלפון: לחיצה ארוכה, או כפתור +.</p></div></div>
+  <div class="dtracks"><h3>חובות המסלולים שלי (בחירה ידנית, לא חובה)</h3><p class="csum">אפשר לתת לסימולטור לעשות הכל ב"בנה הכל אוטומטית". ואם רוצים לבחור לבד: "+" מוסיף קורס לטיוטה, "✕" מסיר, ואז "השלם את שאר הקורסים".</p>${(()=>{const rec=records(),got=new Set(rec.filter(passed).map(e=>e.code)),pc=new Set(rec.filter(e=>!failed(e)||P.c.some(x=>x.code==e.code&&x.st=='plan')).map(e=>e.code));return trackCards(got,pc,[...new Set([P.p1,P.p2].flatMap(k=>T[k].lab||[]))],true)})()}</div>`});
  const b=simEl.querySelector('#simb'),side=simEl.querySelector('#simside');if(sc!==undefined)b.scrollLeft=sc;if(ss!==undefined)side.scrollTop=ss}
+/* going over the per-semester credit limit is only offered, with the reason, and needs an explicit yes */
+const EXTRA=4;let over=[],overSig='',ackSig='';
+const depsOf=(e,d)=>d.filter(x=>x.sem>e.sem&&info(x.code).p.includes(e.code));
+function whyOver(e,d){const c=e.code,i=info(c),out=[],deps=d.filter(x=>x!==e&&x.sem>e.sem&&info(x.code).p.includes(c));
+ if(deps.length)out.push('קדם ל'+deps.map(x=>`${name(x.code)} (${semL(x.sem)})`).join(', '));
+ if(i.s=='A'||i.s=='B')out.push('נפתח רק בסמסטר '+(i.s=='A'?'א׳':'ב׳'));
+ return out}
+function freeAt(x,s){const from=x.sem;if(!offered(x.code,s)||(P.off||[]).includes(s))return false;x.sem=s;const ok=!inDraft(()=>problems(x).length);x.sem=from;return ok}
+const badCount=d=>inDraft(()=>d.filter(e=>e.st=='plan'&&e.sem>=NOW).reduce((n,e)=>n+problems(e).length,0));
+/* moving x to s must not break another course, for example its lab */
+function fits(x,s,d){if(!freeAt(x,s))return false;const from=x.sem,before=badCount(d);x.sem=s;const ok=badCount(d)<=before;x.sem=from;return ok}
+function overIdeas(lost){const d=draftEdit(),first=Math.max(NOW,P.from),out=[],locked=e=>e.sem<first||P.c.some(x=>x.code==e.code&&x.sem==e.sem);
+ for(const code of lost){const x={code,sem:first,grade:null,st:'plan',ap:false},cr=info(code).cr;d.push(x);
+  for(let s=Math.ceil(first);s<first+20;s++){if(loadOf(s)-(x.sem==s?cr:0)+cr>P.max+EXTRA||!freeAt(x,s))continue;x.sem=s;out.push({code,to:s,add:true,load:loadOf(s),why:['אין לו מקום בתוכנית בלי חריגה',...whyOver(x,d)]});break}
+  d.splice(d.indexOf(x),1)}
+ for(const e of d){if(locked(e)||e.code.startsWith('GEN')||PROJ.includes(e.code))continue;const cr=info(e.code).cr,deps=depsOf(e,d);if(!deps.length)continue;
+  for(let t=Math.ceil(first);t<e.sem;t++){const load=loadOf(t)+cr;if(load<=P.max||load>P.max+EXTRA||!fits(e,t,d))continue;
+   const from=e.sem;e.sem=t;const gain=deps.filter(x=>{if(locked(x))return false;for(let u=Math.ceil(t)+1;u<x.sem;u++)if(loadOf(u)+info(x.code).cr<=P.max&&fits(x,u,d))return true;return false});e.sem=from;
+   if(gain.length){out.push({code:e.code,from,to:t,load,why:[...whyOver(e,d),`בלי החריגה הוא נשאר ב${semL(from)}, ואי אפשר להקדים את ${gain.map(x=>name(x.code)).join(', ')}`]});break}}}
+ over=out.slice(0,5);overSig=sigOf(d)}
+function takeOver(i){const o=over[i],d=draftEdit();if(!o)return;let e=d.find(x=>x.code==o.code);
+ if(o.add||!e){e={code:o.code,sem:o.to,grade:null,st:'plan',ap:false};d.push(e)}else e.sem=o.to;
+ const first=Math.max(NOW,P.from);for(const x of depsOf(e,d)){if(P.c.some(y=>y.code==x.code&&y.sem==x.sem))continue;
+  for(let u=Math.ceil(Math.max(first,e.sem+1));u<x.sem;u++)if(loadOf(u)+info(x.code).cr<=P.max&&fits(x,u,d)){x.sem=u;break}}
+ dMsg=`אושרה חריגה: ${name(o.code)} ב${semL(o.to)}`;overIdeas(over.filter((x,j)=>j!=i&&x.add).map(x=>x.code));draw2()}
+function overBox(){const d=draft();if(!over.length||overSig!=sigOf(d))return '';
+ return `<div class="box obox"><h3>⚠ אפשרויות עם חריגה מ-${P.max} נק״ז (לא חובה)</h3>${over.map((o,i)=>`<div class="orow"><div><b>${name(o.code)} ב${semL(o.to)}</b> · <span class="warn">${num(o.load)} נק״ז, חריגה של ${num(o.load-P.max)}</span><ul>${o.why.map(w=>`<li>${w}</li>`).join('')}</ul></div><button data-over="${i}">אשר חריגה</button></div>`).join('')}</div>`}
+function ackBox(){const d=draft(),sems=[...new Set(d.map(e=>e.sem))].sort((a,b)=>a-b).filter(s=>s>=NOW&&loadOf(s)>P.max);if(!sems.length||ackSig!=sigOf(d))return '';
+ return `<div class="box obox ack"><h3>לפני האישור: חריגה ממכסת הנק״ז</h3>${sems.map(s=>`<p><b>${semL(s)}: ${num(loadOf(s))} מתוך ${P.max} נק״ז (חריגה של ${num(loadOf(s)-P.max)})</b></p><ul>${d.filter(e=>e.sem==s).map(e=>{const w=whyOver(e,d);return w.length?`<li>${name(e.code)}: ${w.join(' · ')}</li>`:''}).join('')||'<li>אף קורס בסמסטר הזה לא חייב להיות בו, אפשר לפזר.</li>'}</ul>`).join('')}
+  <p class="csum">חריגה דורשת בדרך כלל אישור מהמחלקה. כדאי לבדוק לפני הרישום.</p><label><input type="checkbox" id="ackc"> הבנתי את המשמעויות ואני מאשר/ת את החריגה</label> <button id="ackok" class="go" disabled>אשר תוכנית</button></div>`}
+/* keep what was picked by hand and add everything else the degree still needs */
+function fillDraft(fresh){const d=draftEdit();if(fresh)d.length=0;const lab=P.lab,from=P.from,labs=T.flatMap(t=>t.lab||[]);if(d.some(e=>labs.includes(e.code)))P.lab='';P.from=Math.max(NOW,from);
+ let r;try{r=inDraft(()=>suggest(true))}finally{P.lab=lab;P.from=from}
+ let todo=r.placed.filter(g=>g.sem>=NOW&&!d.some(e=>e.code==g.code)&&!records().some(x=>x.code==g.code&&passed(x))).sort((a,b)=>a.sem-b.sem),added=0;const lost=[];
+ /* a course and its lab (co-requisites) are placed in the same semester */
+ const first=Math.max(NOW,P.from),units=[];
+ for(const g of todo){const u=units.find(u=>u.some(x=>info(x.code).c.includes(g.code)||info(g.code).c.includes(x.code)));u?u.push(g):units.push([g])}
+ const put=(u,strict)=>{const cr=u.reduce((a,g)=>a+info(g.code).cr,0),low=Math.max(...u.map(g=>PROJ.includes(g.code)||g.code.startsWith('GEN')?g.sem:first));
+  for(let s=Math.ceil(low);s<first+20;s++){if((P.off||[]).includes(s)||u.some(g=>!offered(g.code,s))||loadOf(s)+cr>P.max)continue;
+   const es=u.map(g=>({code:g.code,sem:s,grade:null,st:'plan',ap:!!g.ap}));d.push(...es);if(!strict||inDraft(()=>es.every(e=>!problems(e).length))){added+=es.length;P.n=Math.max(P.n,s+1);return true}d.splice(-es.length)}return false};
+ let rest=units;for(let moved=true;moved&&rest.length;){moved=false;rest=rest.filter(u=>{const ok=put(u,true);if(ok)moved=true;return !ok})}
+ rest.forEach(u=>{if(!put(u,false))u.forEach(g=>{if(!put([g],false))lost.push(g.code)})});
+ /* a hand-picked course may now sit before a prerequisite the fill has just placed: move it later */
+ const mine=d.filter(e=>e.st=='plan'&&e.sem>=first&&!P.c.some(x=>x.code==e.code&&x.sem==e.sem)),bad=()=>inDraft(()=>d.filter(e=>e.st=='plan'&&e.sem>=first).reduce((n,e)=>n+(problems(e).length?1:0),0));
+ for(let i=0,moved=true;moved&&i<4;i++){moved=false;for(const e of mine){if(!inDraft(()=>problems(e).length))continue;
+   const from=e.sem,before=bad(),cr=info(e.code).cr;let ok=false;
+   for(let s=Math.ceil(first);s<first+20&&!ok;s++){if(s==from||(P.off||[]).includes(s)||!offered(e.code,s)||loadOf(s)+cr>P.max)continue;e.sem=s;ok=!inDraft(()=>problems(e).length)&&bad()<before}
+   if(ok){moved=true;P.n=Math.max(P.n,e.sem+1)}else e.sem=from}}
+ overIdeas([...new Set([...lost,...r.left])]);
+ dMsg=(added?`נוספו ${added} קורסים לטיוטה. בדקו, שנו מה שרוצים ואשרו.`:'אין מה להוסיף: הטיוטה כבר כוללת את כל מה שנדרש.')+(lost.length||r.left.length?' לא שובצו: '+[...new Set([...lost,...r.left])].map(name).join(', '):'');draw2()}
 function addToDraft(c,sem){const d=draftEdit();if(sem===undefined){const cr=info(c).cr,sems=simSems().filter(s=>s>=NOW&&!(s%1)),room=s=>offered(c,s)&&loadOf(s)+cr<=P.max;
   sem=sems.find(s=>{if(!room(s))return false;const e={code:c,sem:s,grade:null,st:'plan',ap:false};d.push(e);const ok=inDraft(()=>!problems(e).length);d.pop();return ok})??sems.find(room);
   if(sem===undefined){sem=sems[sems.length-1]+1;while(!offered(c,sem)&&sem<NOW+20)sem++;P.n=Math.max(P.n,sem+1)}}
@@ -770,11 +823,16 @@ simEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retu
  if('bsave' in d){P.draftB=draft().map(e=>({...e}));dMsg='הטיוטה נשמרה להשוואה. עכשיו אפשר לשנות את הנוכחית.';draw2()}
  else if('bdel' in d){delete P.draftB;draw2()}
  else if('bswap' in d){const cur=draft().map(e=>({...e}));P.draftBase=P.draft?P.draftBase:planSig();P.draft=P.draftB.map(e=>({...e}));P.draftB=cur;dMsg='עברתם לטיוטה השמורה. התוכנית משתנה רק אחרי אישור.';draw2()}
+ else if('dfill' in d)fillDraft();else if('dauto' in d)fillDraft(true);else if('over' in d)takeOver(+d.over);else if('drm' in d){const l=draftEdit();for(let i=l.length-1;i>=0;i--)if(l[i].code==d.drm)l.splice(i,1);dMsg=`${name(d.drm)} הוסר מהטיוטה`;draw2()}
  else if('dt' in d){dTab=d.dt;simDraw()}else if('dadd' in d)addToDraft(d.dadd);else if('dgen' in d)addToDraft(newGen());
  else if('ddel' in d){draftEdit().splice(+d.ddel,1);dMsg='';draw2()}
  else if(t.id=='dundo'){delete P.draft;delete P.draftBase;dMsg='השינויים בוטלו.';draw2()}
  else if(t.id=='dsemadd'){P.n++;draw2()}
- else if(t.id=='dok'&&P.draft){P.c=[...P.c.filter(x=>!editable(x)),...P.draft];delete P.draft;delete P.draftBase;P.sugg=[];ed=null;dMsg='התוכנית אושרה ומופיעה עכשיו בלשונית הסמסטרים.';draw2()}});
+ else if((t.id=='dok'||t.id=='ackok')&&P.draft){
+  if(t.id=='dok'&&P.draft.some(e=>e.sem>=NOW&&loadOf(e.sem)>P.max)){ackSig=sigOf(P.draft);draw2();simEl.querySelector('.ack').scrollIntoView({block:'center'});return}
+  ackSig='';over=[];P.c=[...P.c.filter(x=>!editable(x)),...P.draft];delete P.draft;delete P.draftBase;P.sugg=[];ed=null;dMsg='התוכנית אושרה ומופיעה עכשיו בלשונית הסמסטרים.';draw2()}});
+simEl.addEventListener('toggle',e=>{const k=e.target.dataset.k;if(k)e.target.open?shut.delete(k):shut.add(k)},true);
+simEl.addEventListener('change',e=>{if(e.target.id=='ackc')simEl.querySelector('#ackok').disabled=!e.target.checked});
 simEl.addEventListener('change',e=>{if(e.target.dataset.dap!==undefined){draftEdit()[+e.target.dataset.dap].ap=e.target.checked;draw2()}});
 simEl.addEventListener('input',e=>{if(e.target.id!='dq')return;dq=e.target.value.trim();const at=e.target.selectionStart;simDraw();const q=simEl.querySelector('#dq');q.focus();q.setSelectionRange(at,at)});
 simEl.addEventListener('pointerdown',e=>{const card=e.target.closest('.dcard,.ditem');if(!card||e.button||e.target.closest('button,input,select,label,a'))return;dragEnd();
