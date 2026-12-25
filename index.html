@@ -1365,18 +1365,18 @@ const cal=s=>{const t=SEMY(s),y=Object.keys(HEB).find(k=>t.includes(k));return {
 const TERM={Fall:'א׳',Spring:'ב׳',Summer:'קיץ'},hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const rng=(a,b)=>'\u2066'+hm(a)+'–'+hm(b)+'\u2069';
 const when=g=>g.m.length?g.m.map(m=>TT_DAYS[m[0]]+' '+rng(m[1],m[2])).join(', '):'בלי שעה בדוח';
-let sem=null,step=1,codes=[],res=null,at=0,err='';
+let sem=null,step=1,codes=[],res=null,at=0,err='',peek=null,shown=1,tap={t:0};
 const box=document.createElement('div');box.id='tt';box.className='mg mg-tt';document.getElementById('plan').append(box);
 const D=()=>DB.sems[sem];
 const nm=c=>{try{return name(c)!=c?name(c):D().c[c].n}catch(e){return D().c[c]?.n||c}};
 const planned=()=>[...new Set(A.P.c.filter(e=>e.sem==sem&&e.st=='plan'&&/^\d{8}$/.test(e.code)).map(e=>e.code))];
-const reset=s=>{sem=s;step=1;res=null;err='';draw()};
+const reset=s=>{sem=s;step=1;res=null;err='';peek=null;draw()};
 window.ttOpen=s=>{reset(s??sem??Math.floor(A.NOW)+1);window.goView('tt')};
 /* coming back to the tab keeps what is on the screen */
 window.ttShow=()=>{if(sem===null)reset(Math.floor(A.NOW)+1)};
 const picker=()=>{const first=Math.floor(A.NOW),list=[...new Set([...Array.from({length:8},(_,i)=>first+i),sem])].sort((a,b)=>a-b);return `<div class="ttsem"><label>סמסטר <select data-ttsem>${list.map(s=>`<option value="${s}" ${s==sem?'selected':''}>${esc(SEMN(s))}</option>`).join('')}</select></label>${step>1?'<button data-ttback>מערכת חדשה</button>':''}</div>`};
 function start(){codes=(D().codes||planned()).filter(c=>D().c[c]);planned().forEach(c=>{if(D().c[c]&&!codes.includes(c)&&!(D().off||[]).includes(c))codes.push(c)});step=2;draw()}
-function build(){D().codes=codes;keep();res=ttBuild(D().c,codes,D().fix||{},DB.pref);at=0;step=3;draw()}
+function build(){D().codes=codes;keep();res=ttBuild(D().c,codes,D().fix||{},DB.pref);at=0;peek=null;step=3;draw()}
 async function read(files){err='';const say=t=>{const e=box.querySelector('#ttsay');if(e)e.textContent=t};
  try{const got=[];for(const f of files){say('קורא את '+f.name);const r=ttParse(await window.BGU.pdfPages(f,say));if(!r.sem||!Object.keys(r.c).length)throw new Error('zz');got.push(r)}
   if(got.some(r=>r.sem.y!=got[0].sem.y||r.sem.t!=got[0].sem.t)){err='הקבצים הם של סמסטרים שונים. העלו דוחות של אותו סמסטר.';return draw()}
@@ -1402,21 +1402,34 @@ function choose(){const d=D(),w=cal(sem),missing=planned().filter(c=>!d.c[c]),sl
   ${slots.filter(s=>s.code==c).map(s=>s.all.length>1?`<label>${TT_TYPE[s.type]}<select data-ttfix="${c} ${s.type}"><option value="">לא משנה (${s.all.length} קבוצות)</option>${s.all.map(g=>`<option value="${g.no}" ${(d.fix||{})[c+' '+s.type]===String(g.no)?'selected':''}>${g.no} · ${when(g)}${g.who[0]?' · '+esc(g.who[0]):''}</option>`).join('')}</select></label>`:`<div class="csum">${TT_TYPE[s.type]}: ${when(s.all[0])}</div>`).join('')}</div>`).join('')}
  <div class="ttpref"><b>מה חשוב לכם?</b>${[['free','יום חופשי'],['gaps','מעט חלונות'],['late','לא להתחיל ב-8 או 9']].map(([k,t])=>`<label><input type="checkbox" data-ttpref="${k}" ${DB.pref[k]?'checked':''}> ${t}</label>`).join('')}</div>
  <button class="ttgo" data-ttgo ${codes.length?'':'disabled'}>בנה מערכת</button>`}
-function grid(r){const all=r.picked.flatMap(p=>p.g.m.map(m=>({p,m})));if(!all.length)return '<p>אין בקורסים האלה שעות בדוח.</p>';
+/* every meeting of the course that is not in the shown timetable, one entry per time */
+function others(r,code){const mine=r.picked.filter(p=>p.code==code),out={};
+ Object.values(D().c[code]?.g||{}).forEach(g=>{if(mine.some(p=>p.g.type==g.type&&p.g.no==g.no))return;g.m.forEach(m=>{const k=g.type+'|'+m.slice(0,3),o=out[k]||(out[k]={m,type:g.type,nos:[],who:[]});o.nos.push(g.no);g.who.forEach(w=>{if(!o.who.includes(w))o.who.push(w)})})});
+ return Object.values(out).sort((a,b)=>a.m[0]-b.m[0]||a.m[1]-b.m[1])}
+function grid(r){const mine=r.picked.flatMap(p=>p.g.m.map(m=>({code:p.code,p,m}))),ghost=peek?others(r,peek).map(o=>({code:peek,o,m:o.m})):[],all=[...mine,...ghost];if(!all.length)return '<p>אין בקורסים האלה שעות בדוח.</p>';
  const lo=Math.floor(Math.min(...all.map(x=>x.m[1]))/60),hi=Math.ceil(Math.max(...all.map(x=>x.m[2]))/60),H=46,col=c=>codes.indexOf(c)*67%360;
  const days=[0,1,2,3,4,...(all.some(x=>x.m[0]==5)?[5]:[])];
+ const block=({code,p,o,m,k},n)=>{const type=p?p.type:o.type,no=p?p.g.no:o.nos.join(', '),clash=o&&mine.some(x=>x.code!=code&&ttOver(x.m,m));
+  return `<div class="ttb${o?' ttg':''}" tabindex="0" data-ttpeek="${code}" style="top:${(m[1]/60-lo)*H}px;height:${(m[2]-m[1])/60*H-2}px;right:${k*100/n}%;width:${100/n}%;--h:${col(code)}" title="${esc(nm(code))} · ${TT_TYPE[type]} ${no} · ${rng(m[1],m[2])} ${esc((o?o.who.join(', '):m[3])||'')}"><b>${esc(nm(code))}</b>${TT_TYPE[type]} ${no}<br>${rng(m[1],m[2])}${clash?'<br>⚠ חופף':''}</div>`};
  return `<div class="ttgrid"><div class="ttcol tth"><i></i><div style="height:${(hi-lo)*H}px">${Array.from({length:hi-lo},(_,i)=>`<span style="top:${i*H}px">${lo+i}:00</span>`).join('')}</div></div>
  ${days.map(d=>{const L=all.filter(x=>x.m[0]==d).sort((a,b)=>a.m[1]-b.m[1]);const ends=[];L.forEach(x=>{let k=ends.findIndex(e=>e<=x.m[1]);if(k<0)k=ends.length;ends[k]=x.m[2];x.k=k});const n=Math.max(1,ends.length);
-  return `<div class="ttcol"><i>${TT_DAYS[d]}</i><div style="height:${(hi-lo)*H}px">${L.map(({p,m,k})=>`<div class="ttb" style="top:${(m[1]/60-lo)*H}px;height:${(m[2]-m[1])/60*H-2}px;right:${k*100/n}%;width:${100/n}%;--h:${col(p.code)}" title="${esc(nm(p.code))} · ${TT_TYPE[p.type]} ${p.g.no} · ${rng(m[1],m[2])} ${esc(m[3])}"><b>${esc(nm(p.code))}</b>${TT_TYPE[p.type]} ${p.g.no}<br>${rng(m[1],m[2])}</div>`).join('')}</div></div>`}).join('')}</div>`}
+  return `<div class="ttcol" style="flex-grow:${Math.min(n,3)}"><i>${TT_DAYS[d]}</i><div style="height:${(hi-lo)*H}px">${L.map(x=>block(x,n)).join('')}</div></div>`}).join('')}</div>`}
+function peekNote(r){if(!peek)return '';const L=others(r,peek);
+ return `<div class="ttpeek"><b>${esc(nm(peek))}: שעות שאינך רשום אליהן</b> <button data-ttunpeek>הסתר</button>${L.length?L.map(o=>`<div>${TT_TYPE[o.type]} ${o.nos.join(', ')} · ${TT_DAYS[o.m[0]]} ${rng(o.m[1],o.m[2])}${o.who.length?' · '+esc(o.who.join(', ')):''}</div>`).join(''):'<div>אין בדוח שעות נוספות לקורס הזה.</div>'}</div>`}
 function result(){const r=res.list[at];if(!r)return '<h2>לא נמצאה מערכת</h2><button data-ttedit>חזרה לבחירה</button>';
  return `<h2>המערכת שלך</h2><div class="ttnav"><button data-ttmove="-1" ${at?'':'disabled'}>הקודמת</button><b>אפשרות ${at+1} מתוך ${res.list.length}</b><button data-ttmove="1" ${at<res.list.length-1?'':'disabled'}>הבאה</button><button data-ttedit>שינוי בחירות</button></div>
  ${r.clash?`<p class="warn">⚠ אין מערכת בלי התנגשויות עם הבחירות האלה. כאן יש חפיפה של ${r.clash} שעות.</p>`:''}
- <p class="csum">${r.days} ימי לימוד · ${r.gaps} שעות חלון</p>${grid(r)}
+ <p class="csum">${r.days} ימי לימוד · ${r.gaps} שעות חלון</p><p class="csum">לחיצה כפולה על קורס מציגה (במקווקו) גם את שאר השעות שלו.</p>${grid(r)}${peekNote(r)}
  <h3>לרישום</h3><table>${r.picked.slice().sort((a,b)=>a.code.localeCompare(b.code)).map(p=>`<tr><td>${esc(nm(p.code))}<br><span class="csum">${p.code}</span></td><td>${TT_TYPE[p.type]} <b>${p.g.no}</b>${p.g.alt?.length?`<br><span class="csum">באותה שעה גם: ${p.g.alt.join(', ')}</span>`:''}</td><td>${when(p.g)}<br><span class="csum">${esc(p.g.who.join(', '))}</span></td></tr>`).join('')}</table>`}
-function draw(){box.innerHTML=`<div class="ttcard">${picker()}${step==1?request():step==2?choose():result()}</div>`;if(document.getElementById('plan').dataset.view=='tt')scrollTo(0,0)}
-box.onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+function draw(){box.innerHTML=`<div class="ttcard">${picker()}${step==1?request():step==2?choose():result()}</div>`;if(step!=shown&&document.getElementById('plan').dataset.view=='tt')scrollTo(0,0);shown=step}
+const toggle=c=>{const y=scrollY;peek=peek==c?null:c;draw();scrollTo(0,y)};
+box.onkeydown=e=>{const b=e.target.closest('[data-ttpeek]');if(b&&e.key=='Enter'){toggle(b.dataset.ttpeek);box.querySelector(`[data-ttpeek="${b.dataset.ttpeek}"]`)?.focus()}};
+box.onclick=e=>{const b=e.target.closest('[data-ttpeek]');
+ /* two quick taps, so that it works with a mouse and with a finger */
+ if(b){const c=b.dataset.ttpeek,now=Date.now();if(tap.c==c&&now-tap.t<500){tap={t:0};toggle(c)}else tap={c,t:now};return}
+ const t=e.target.closest('button');if(!t)return;const d=t.dataset;
  if('ttold' in d)start();else if('ttback' in d){step=1;err='';draw()}else if('ttgo' in d)build();else if('ttedit' in d){step=2;draw()}
- else if('ttmove' in d){at+=+d.ttmove;draw()}else if('ttdel' in d){codes=codes.filter(c=>c!=d.ttdel);D().off=[...new Set([...(D().off||[]),d.ttdel])];D().codes=codes;keep();draw()}};
+ else if('ttunpeek' in d)toggle(peek);else if('ttmove' in d){at+=+d.ttmove;draw()}else if('ttdel' in d){codes=codes.filter(c=>c!=d.ttdel);D().off=[...new Set([...(D().off||[]),d.ttdel])];D().codes=codes;keep();draw()}};
 box.onchange=e=>{const t=e.target,d=t.dataset;
  if('ttsem' in d)reset(+t.value);
  else if('ttf' in d){if(t.files.length)read([...t.files])}
@@ -1431,7 +1444,7 @@ const st=document.createElement('style');st.textContent=`#plan>#tt{grid-column:1
 .ttc{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}.ttc>button{float:left;font-size:12px}.ttc label{display:block;font-size:13.5px;margin-top:4px}.ttc select,.ttadd input{display:block;width:100%;max-width:100%;padding:6px;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
 .ttpref{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}.ttgo{font-weight:700;padding:10px 26px}.ttnav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ttgrid{display:flex;direction:rtl;gap:2px;overflow-x:auto}.ttcol{flex:1;min-width:62px}.ttcol>i{display:block;height:22px;text-align:center;font-style:normal;font-weight:700}.ttcol>div{position:relative;border-top:1px solid var(--line);background:repeating-linear-gradient(transparent 0 45px,var(--line) 45px 46px)}.tth{flex:0 0 38px;min-width:38px}.tth span{position:absolute;font-size:11px;color:var(--mut)}
-.ttb{position:absolute;overflow:hidden;border-radius:6px;padding:2px 3px;font-size:10.5px;line-height:1.25;background:hsl(var(--h) 70% 85%);color:#111;border:1px solid hsl(var(--h) 50% 50%);box-sizing:border-box}.ttb b{display:block}
+.ttb{position:absolute;overflow:hidden;border-radius:6px;padding:2px 3px;font-size:10.5px;line-height:1.25;background:hsl(var(--h) 70% 85%);color:#111;border:1px solid hsl(var(--h) 50% 50%);box-sizing:border-box}.ttb b{display:block}.ttb{cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}.ttg{background:hsl(var(--h) 70% 94%);border:2px dashed hsl(var(--h) 55% 42%)}.ttpeek{border:1px dashed var(--mut);border-radius:10px;padding:8px 10px;margin:10px 0;font-size:13.5px}.ttpeek button{font-size:12px}
 .ttcard table{width:100%;border-collapse:collapse;font-size:13.5px}.ttcard td{border-bottom:1px solid var(--line);padding:5px;vertical-align:top}`;document.head.append(st);
 })();
 </script>
