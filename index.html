@@ -1459,7 +1459,7 @@ table();tracks();
 <script>
 /* weekly timetable from the university "departmental course schedule" report */
 const TT_DAYS=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳'],TT_EN=['Sun','Mon','Tue','Wed','Thu','Fri'];
-const TT_TYPE={Lecture:'הרצאה',Exercise:'תרגול',Laboratory:'מעבדה',Workshop:'סדנה','Online Course':'קורס מקוון'};
+const TT_TYPE={Lecture:'הרצאה',Exercise:'תרגול',Laboratory:'מעבדה',Workshop:'סדנה',Project:'פרויקט',Tutorial:'הדרכה','Online Course':'קורס מקוון'};
 /* pages: per page, [text,x,y(from bottom),width] - column positions are fixed in the report */
 function ttParse(pages){const C={};let sem=null,dept='',cur=null;
  for(const it of pages){const at=(a,b)=>it.filter(i=>i[1]>=a&&i[1]<b).sort((p,q)=>q[2]-p[2]||p[1]-q[1]);
@@ -1601,21 +1601,34 @@ function result(){const r=res.list[at];if(!r)return '<h2>לא נמצאה מער�
  return `<h2>${ok?'✓ המערכת שאישרת':'הצעה לפי התכנון שלך'}</h2>${ok?'':`<p class="csum">עברו על ההצעה ולחצו "אישור המערכת".</p>`}
  <div class="ttnav">${ok?'':`<button class="ttok" data-ttok>✓ אישור המערכת</button>`}${res.list.length>1?`<button data-ttmove="-1" ${at?'':'disabled'}>הקודמת</button><b>אפשרות ${at+1} מתוך ${res.list.length}</b><button data-ttmove="1" ${at<res.list.length-1?'':'disabled'}>הבאה</button>`:''}<button data-ttedit>שינוי בחירות</button>${ok?'<button data-ttredo>הצעה חדשה</button>':''}</div>
  ${ok&&D().ok.sig!=sig()?'<p class="warn">⚠ התכנון של הסמסטר השתנה מאז שאישרת. לחצו "הצעה חדשה".</p>':''}
- ${r.clash?`<div class="warn">⚠ אין מערכת בלי חפיפות עם הקורסים והבחירות האלה. זו עם הכי פחות (${r.clash} שעות):${clashes(r.picked).map(c=>`<div>${TT_DAYS[c.d]} ${rng(c.s,c.e)}: ${who(c.a)} מול ${who(c.b)}</div>`).join('')}</div>`:''}
+ ${r.clash?`<div class="ttover">יש חפיפה (שעות: ${r.clash}). אפשר לאשר את המערכת גם כך. אין אפשרות עם פחות חפיפות לקורסים ולבחירות האלה.${clashes(r.picked).map(c=>`<div>${TT_DAYS[c.d]} ${rng(c.s,c.e)}: ${who(c.a)} מול ${who(c.b)}</div>`).join('')}</div>`:''}
  ${missing.length?`<p class="warn">לא נמצאו בדוח ולא נכנסו למערכת: ${missing.map(c=>esc(name(c))+' ('+c+')').join(', ')}. אפשר להעלות את הדוח של המחלקה שלהם דרך "מערכת חדשה".</p>`:''}
  <p class="csum">${r.days} ימי לימוד · ${r.gaps} שעות חלון · דוח: ${esc(source())}<br>לחיצה כפולה על קורס מציגה (במקווקו) גם את שאר השעות שלו.</p>${grid(r)}${peekNote(r)}
  <h3>לרישום</h3><table>${r.picked.slice().sort((a,b)=>a.code.localeCompare(b.code)).map(p=>`<tr><td>${esc(nm(p.code))}<br><span class="csum">${p.code}</span></td><td>${TT_TYPE[p.type]} <b>${p.g.no}</b>${p.g.alt?.length?`<br><span class="csum">באותה שעה גם: ${p.g.alt.join(', ')}</span>`:''}</td><td>${when(p.g)}<br><span class="csum">${esc(p.g.who.join(', '))}</span></td></tr>`).join('')}</table>`}
-function draw(){box.innerHTML=`<div class="ttcard">${picker()}${step==1?request():step==2?choose():result()}</div>`;if(step!=shown&&document.getElementById('plan').dataset.view=='tt')scrollTo(0,0);shown=step}
+/* the registered timetable, as the university portal prints it: kept as a picture, on this device only, per semester */
+const imgKey=()=>KEY+'-img-'+sem,getImg=()=>{try{return localStorage.getItem(imgKey())}catch(e){return null}};let imgErr='',imgBig=false;
+function mine(){const u=getImg();return `<div class="ttcard ttmine"><h3>המערכת הרשומה שלי · ${esc(SEMN(sem))}</h3>${u?`<div class="ttshot${imgBig?' big':''}"><img src="${u}" alt="תדפיס מערכת השעות"></div><div class="ttnav"><button data-ttimgbig>${imgBig?'התאמה לרוחב':'הגדלה'}</button><button data-ttimgdel>הסרה</button></div>`:'<p class="csum">אחרי הרישום: בפורטל ← מידע אקדמי ← קורסים ומערכות שעות, שמרו את המערכת כ-PDF או צלמו מסך והעלו כאן.</p>'}
+ <label class="ttfile">${u?'החלפת התדפיס':'העלאת תדפיס (תמונה או PDF)'}<input type="file" accept="image/*,application/pdf" data-ttimg></label><p class="csum" id="ttimgsay">${esc(imgErr)||'נשמר רק במכשיר הזה.'}</p></div>`}
+async function shot(f){imgErr='';const say=box.querySelector('#ttimgsay');if(say)say.textContent='קורא את הקובץ...';
+ try{const cv=document.createElement('canvas'),g=cv.getContext('2d');
+  if(/pdf$/i.test(f.type||f.name)){const base='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/',lib=await import(base+'pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.mjs';
+   const pg=await(await lib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise).getPage(1),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:1800/Math.max(v0.width,v0.height)});cv.width=v.width;cv.height=v.height;g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:g,viewport:v}).promise}
+  else{const im=await createImageBitmap(f),k=Math.min(1,2000/Math.max(im.width,im.height));cv.width=im.width*k;cv.height=im.height*k;g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height)}
+  localStorage.setItem(imgKey(),cv.toDataURL('image/jpeg',.85))}
+ catch(e){imgErr=e.name=='QuotaExceededError'?'אין מספיק מקום בדפדפן. הסירו תדפיס של סמסטר אחר ונסו שוב.':'לא הצלחנו לקרוא את הקובץ. נסו תמונה (צילום מסך) או PDF תקין.'}
+ draw()}
+function draw(){box.innerHTML=`<div class="ttcard">${picker()}${step==1?request():step==2?choose():result()}</div>${mine()}`;if(step!=shown&&document.getElementById('plan').dataset.view=='tt')scrollTo(0,0);shown=step}
 const toggle=c=>{const y=scrollY;peek=peek==c?null:c;draw();scrollTo(0,y)};
 box.onkeydown=e=>{const b=e.target.closest('[data-ttpeek]');if(b&&e.key=='Enter'){toggle(b.dataset.ttpeek);box.querySelector(`[data-ttpeek="${b.dataset.ttpeek}"]`)?.focus()}};
 box.onclick=e=>{const b=e.target.closest('[data-ttpeek]');
  /* two quick taps, so that it works with a mouse and with a finger */
  if(b){const c=b.dataset.ttpeek,now=Date.now();if(tap.c==c&&now-tap.t<500){tap={t:0};toggle(c)}else tap={c,t:now};return}
  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
- if('ttold' in d)start();else if('ttback' in d){step=1;err='';draw()}else if('ttok' in d){D().ok={picked:res.list[at].picked.map(p=>[p.code,p.type,p.g.no]),sig:sig()};keep();load();draw()}else if('ttredo' in d){delete D().ok;keep();load();draw()}else if('ttgo' in d)build();else if('ttedit' in d){step=2;draw()}
+ if('ttimgbig' in d){imgBig=!imgBig;draw()}else if('ttimgdel' in d){try{localStorage.removeItem(imgKey())}catch(e){}imgBig=false;draw()}else if('ttold' in d)start();else if('ttback' in d){step=1;err='';draw()}else if('ttok' in d){D().ok={picked:res.list[at].picked.map(p=>[p.code,p.type,p.g.no]),sig:sig()};keep();load();draw()}else if('ttredo' in d){delete D().ok;keep();load();draw()}else if('ttgo' in d)build();else if('ttedit' in d){step=2;draw()}
  else if('ttunpeek' in d)toggle(peek);else if('ttmove' in d){at+=+d.ttmove;draw()}else if('ttdel' in d){D().off=[...new Set([...(D().off||[]),d.ttdel])];D().added=(D().added||[]).filter(c=>c!=d.ttdel);keep();draw()}};
 box.onchange=e=>{const t=e.target,d=t.dataset;
  if('ttsem' in d)reset(+t.value);
+ else if('ttimg' in d){if(t.files[0])shot(t.files[0])}
  else if('ttf' in d){if(t.files.length)read([...t.files])}
  else if('ttfix' in d){D().fix={...D().fix,[d.ttfix]:t.value};keep()}
  else if('ttpref' in d){DB.pref[d.ttpref]=t.checked;keep()}
@@ -1629,6 +1642,8 @@ const st=document.createElement('style');st.textContent=`#plan>#tt{grid-column:1
 .ttf{margin:2px 0 4px;padding-inline-start:18px}.ttok{background:#2e8b4a;color:#fff;border:0;font-weight:700;padding:9px 22px;border-radius:10px;cursor:pointer}.ttpref{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}.ttgo{font-weight:700;padding:10px 26px}.ttnav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ttgrid{display:flex;direction:rtl;gap:2px;overflow-x:auto}.ttcol{flex:1;min-width:62px}.ttcol>i{display:block;height:22px;text-align:center;font-style:normal;font-weight:700}.ttcol>div{position:relative;border-top:1px solid var(--line);background:repeating-linear-gradient(transparent 0 45px,var(--line) 45px 46px)}.tth{flex:0 0 38px;min-width:38px}.tth span{position:absolute;font-size:11px;color:var(--mut)}
 .ttb{position:absolute;overflow:hidden;border-radius:6px;padding:2px 3px;font-size:10.5px;line-height:1.25;background:hsl(var(--h) 70% 85%);color:#111;border:1px solid hsl(var(--h) 50% 50%);box-sizing:border-box}.ttb b{display:block}.ttb{cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}.ttg{background:hsl(var(--h) 70% 94%);border:2px dashed hsl(var(--h) 55% 42%)}.ttpeek{border:1px dashed var(--mut);border-radius:10px;padding:8px 10px;margin:10px 0;font-size:13.5px}.ttpeek h3{margin:0;font-size:19px}.ttpeek>button{float:left;border:0;background:none;font-size:18px}.ttpeek>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px}@media (min-width:1000px){body:has(#plan[data-view=tt] .ttpeek){padding-left:340px}.ttpeek{position:fixed;left:0;top:0;bottom:0;width:340px;box-sizing:border-box;overflow:auto;margin:0;padding:14px 16px;border:0;border-right:1px solid var(--line);border-radius:0;background:var(--card);box-shadow:4px 0 22px #0003;z-index:90}}
+.ttmine{border-top:1px solid var(--line);margin-top:22px;padding-top:8px}.ttshot{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:8px}.ttshot img{display:block;width:100%}.ttshot.big{max-height:75vh}.ttshot.big img{width:1600px;max-width:none}
+.ttover{border:1px solid #c9a227;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px}
 .ttcard table{width:100%;border-collapse:collapse;font-size:13.5px}.ttcard td{border-bottom:1px solid var(--line);padding:5px;vertical-align:top}`;document.head.append(st);
 })();
 </script>
