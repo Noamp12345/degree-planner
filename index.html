@@ -1373,12 +1373,16 @@ table();tracks();
   chips.replaceChildren(...list.map((x,i)=>{const b=document.createElement('button');b.textContent=x.querySelector('h3').firstChild.textContent.replace(' (נוכחי)',' •');b.className=i==cur?'on':'';b.dataset.s=x.dataset.s;b.onclick=()=>{cur=i;paintSems()};return b}));
   if(matchMedia('(max-width:700px),(pointer:coarse) and (max-height:500px)').matches){$('#adds').value=cur;if(view=='sems'){const c=chips.children[cur];chips.scrollLeft+=c.getBoundingClientRect().left-chips.getBoundingClientRect().left-(chips.clientWidth-c.clientWidth)/2}}}
  new MutationObserver(paintSems).observe(sems,{childList:true});
+ /* entering the semesters: the current one is second from the right, after the one before it (on a phone it is the one shown) */
+ function focusNow(){cur=null;paintSems();requestAnimationFrame(()=>{const list=[...sems.children],i=list.findIndex(x=>x.querySelector('h3').textContent.includes('נוכחי'));if(i<0||!sems.clientWidth)return;
+  const to=list[Math.max(0,i-1)],z=+getComputedStyle(sems).zoom||1;sems.scrollTop=0;
+  for(let k=0;k<3;k++){const b=sems.getBoundingClientRect(),d=to.getBoundingClientRect().right-(b.right-9*z);if(Math.abs(d)<2)break;sems.scrollLeft+=d/z}})}
  function show(v){view=v;const map=v=='map';document.querySelector(`[data-tab="${map?'map':'plan'}"]`).click();if(!map){plan.dataset.view=v;try{sessionStorage.setItem('view',v)}catch(e){}}
   nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m==v));scrollTo(0,0);if(v=='sems')paintSems();if(v=='tt')window.ttShow?.()}
- nav.onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.m)};
+ nav.onclick=e=>{const b=e.target.closest('button');if(!b)return;show(b.dataset.m);if(view=='sems')focusNow()};
  document.querySelector('.tabs').before(nav);window.goView=show;
  plan.addEventListener('click',e=>{if(e.target.closest('[data-gview],[data-gall]'))show('sems')});
- let first;try{first=sessionStorage.getItem('view')}catch(e){}show(first||(sems.querySelector('.cc')?'sems':'set'));
+ let first;try{first=sessionStorage.getItem('view')}catch(e){}show(first||(sems.querySelector('.cc')?'sems':'set'));if(view=='sems')focusNow();
 })();
 </script>
 </body></html>
