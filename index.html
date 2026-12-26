@@ -218,7 +218,8 @@ body.semfull #plan,#plan.noprog{display:block}
 #cdlg button.citem{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:start;background:var(--bg);border:0;margin-top:6px;cursor:pointer}.citem small{color:var(--mut)}
 .cnote{font-size:12.5px;margin:2px 6px}.cnote.g{color:#2e8b4a}.cnote.o{color:#a86a12}.cnote.red{color:var(--blk)}
 .avbig b{font-size:30px}.avbig span{color:var(--mut)}.avl{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.avl span{display:flex;flex-direction:column;align-items:center;background:var(--bg);border-radius:8px;padding:4px 12px}.avl small{color:var(--mut)}
-#sems .cc{cursor:pointer}.crow{cursor:pointer}
+#sems .cc{cursor:pointer}
+.cgrp{grid-column:1/-1;border:2px dashed var(--ink);border-radius:12px;padding:6px 6px 0;margin:0 0 8px}.ttag{display:inline-block;font-size:11px;line-height:1.5;border:1px solid currentColor;border-radius:8px;padding:0 6px;opacity:.85;margin-inline-start:4px}.reo .cgrp>.gl{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;padding:4px}#mnav.reo button{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}.cgrp.dragging,#mnav button.dragging{opacity:.45}#tleg{font-size:12px;color:var(--mut)}.dtracks[hidden],#plan label[hidden]{display:none!important}.cgrp .gl{font-size:13px;font-weight:700;text-align:center;margin:0 0 6px}.crow{cursor:pointer}
 .wopts{display:flex;flex-direction:column;gap:6px;margin:10px 0}.wopt{display:flex;gap:10px;align-items:center;background:var(--bg);border-radius:10px;padding:10px 12px;cursor:pointer}.wopt input{width:18px;height:18px;flex:none;min-height:0}.wopt small{display:block;color:var(--mut)}.wopt em{font-style:normal;color:var(--req);font-weight:700}.wopt:has(input:checked){outline:2px solid var(--req)}
 #wiz .csheet{width:min(560px,100%)}
 /* on a wide screen the course window is a side panel, and the semesters stay visible and clickable */
@@ -280,7 +281,7 @@ body.semfull #plan,#plan.noprog{display:block}
 <div id="g_msg"></div><div id="g_prev"></div>
 <div class="frm"><label>שנת תחילת הלימודים <select id="g_year"></select></label></div></details>
 <details open id="sugbox"><summary>הצעת תוכנית לפי מסלולים</summary>
-<div class="frm"><label>מסלול א׳ <select id="p1"></select></label><label>מסלול ב׳ <select id="p2"></select></label>
+<div class="frm"><label><input type="checkbox" id="notrack"> עדיין בלי מסלול (נבחר בשנה ג׳)</label><label>מסלול א׳ <select id="p1"></select></label><label>מסלול ב׳ <select id="p2"></select></label>
 <label>מקסימום נק״ז לסמסטר <input type="number" id="pmax" min="12" max="32"></label><label>להתחיל מ־<select id="pfrom"></select></label><label id="pball">מה חשוב לי <select id="pbal"><option value="0">חובות המסלולים בלבד</option><option value="1">איזון בין מסלול לממוצע</option><option value="2">מקסימום ממוצע</option></select></label><label>מעבדה <select id="plab"><option value="">הכי מוקדמת שאפשר</option></select></label></div>
 <div class="frm"><label>נק״ז מילואים לקורסים כלליים <input type="number" id="rg" min="0" max="6" step="0.5"></label><label>נק״ז מילואים לקורסי בחירה <input type="number" id="re" min="0" max="10" step="0.5"></label><span id="rmsg"></span></div>
 <div class="frm"><button id="sug"><b>הצע לי תוכנית</b></button><button id="undo" hidden>נקה את ההצעה</button><button id="sreset">איפוס</button></div><div id="smsg"></div><div id="sugl"></div></details>
@@ -288,8 +289,8 @@ body.semfull #plan,#plan.noprog{display:block}
 <div id="reqbox"><div id="reqs"></div></div>
 <div id="simbox"></div>
 <details><summary>ממוצע יעד</summary><div class="frm"><label>הממוצע שאני רוצה בסיום <input type="number" id="target" min="56" max="100" step="0.5"></label><span id="tres"></span></div></details>
-<div class="semhead semui"><h2>הסמסטרים שלי</h2><div id="zbar" dir="ltr" title="גודל חלון הסמסטרים בלבד (גם Ctrl + גלגלת מעליו)"><button id="zout" aria-label="הקטן">−</button><button id="zval" aria-label="חזור ל-100%">100%</button><button id="zin" aria-label="הגדל">+</button><button id="zfull" aria-label="חלון מלא">⛶</button></div></div>
-<div class="frm semui"><input id="addq" list="cat" placeholder="שם או מספר קורס"><datalist id="cat"></datalist><label>לסמסטר <select id="adds"></select></label><button id="addb">הוסף קורס</button><button id="genb">+ קורס כללי</button><button id="adds2">+ הוסף סמסטר</button><span id="genrow" hidden><input id="genname" maxlength="60" placeholder="שם הקורס הכללי (2 נק״ז)"><button id="genadd">הוסף</button></span></div>
+<div class="semhead semui"><h2>הסמסטרים שלי</h2><span id="tleg" hidden></span><div id="zbar" dir="ltr" title="גודל חלון הסמסטרים בלבד (גם Ctrl + גלגלת מעליו)"><button id="zout" aria-label="הקטן">−</button><button id="zval" aria-label="חזור ל-100%">100%</button><button id="zin" aria-label="הגדל">+</button><button id="zfull" aria-label="חלון מלא">⛶</button></div></div>
+<div class="frm semui"><input id="addq" list="cat" placeholder="שם או מספר קורס"><datalist id="cat"></datalist><label>לסמסטר <select id="adds"></select></label><button id="addb">הוסף קורס</button><button id="genb">+ קורס כללי</button><button id="adds2">+ הוסף סמסטר</button><label class="sw"><input type="checkbox" id="grp"><span></span> סידור לפי סוג</label><label class="sw" title="גרירה של לשוניות, קבוצות וקורסים"><input type="checkbox" id="reo"><span></span> סידור בגרירה</label><span id="genrow" hidden><input id="genname" maxlength="60" placeholder="שם הקורס הכללי (2 נק״ז)"><button id="genadd">הוסף</button></span></div>
 <p class="semui draghint">להעברת קורס לסמסטר אחר גוררים אותו. בטלפון: לחיצה ארוכה ואז גרירה.</p>
 <div id="pendbar" class="semui" hidden></div>
 <div id="sems" class="semui"></div>
@@ -414,6 +415,7 @@ const ENGC=['15315051','36113321','37110351'];
 const isEng=c=>P.engm?.[c]??(ENGC.includes(c)||!!P.custom[c]?.eng);
 const engCount=l=>new Set(l.filter(c=>!(c=='15315051'&&exempt())&&isEng(c))).size;
 /* the student may say what kind of course this is; the choice wins over the yearbook tables */
+const myTracks=()=>P.notrack||(typeof __PR!='undefined'&&!__PR.tracks)?[]:[...new Set([P.p1,P.p2])];
 const typeOf=c=>(P.types&&P.types[c])||'';
 const keepAs=(c,...ok)=>!typeOf(c)||ok.includes(typeOf(c));
 const baseReq=()=>[...new Set([...(exempt()?BASEC.filter(c=>c!='15315051'):BASEC).filter(c=>keepAs(c,'mand')),...Object.keys(P.types||{}).filter(c=>typeOf(c)=='mand')])];
@@ -467,7 +469,7 @@ const reserve=()=>P.rg+P.re;
 const RULE=__PR.RULE;
 const ALLMAND={};
 function trackReq(k){const t=T[k],r=RULE[k];const list=r.list.split(' ').filter(Boolean),mine=ty=>Object.keys(P.types||{}).filter(c=>typeOf(c)==ty);
- return{core:t.core.filter(c=>keepAs(c,'core')),must:[...new Set([...(ALLMAND[k]||[]).filter(c=>keepAs(c,'t'+k)),...mine('t'+k)])],min:r.min,list:list.filter(c=>keepAs(c,'elec','core')),lab:[...new Set([...(t.lab||[]).filter(c=>keepAs(c,'lab')),...mine('lab')])]}}
+ return{core:t.core.filter(c=>keepAs(c,'core')),must:[...new Set([...(ALLMAND[k]||[]).filter(c=>keepAs(c,'t'+k)),...mine('t'+k)])],min:r.min,list:list.filter(c=>keepAs(c,'elec','core')),lab:[...new Set([...(typeof __PR=='undefined'?(t.lab||[]).slice(0,1):t.lab||[]).filter(c=>keepAs(c,'lab')),...mine('lab')])]}}
 /* suggestion */
 function suggest(quiet){ed=null;
  const start=P.from,fixed=P.c.filter(e=>e.sem<start||e.st!='plan'||e.sem%1),have=new Set(fixed.map(e=>e.code).filter(c=>okBy(fixed.filter(x=>x.code==c))));
@@ -485,17 +487,19 @@ function suggest(quiet){ed=null;
  /* a higher department average lowers the rank number; requirements stay as they are, only the choice between courses changes */
  const bal=HASAVG?P.bal??1:0,weight=[0,1.5,6][bal],bonus=c=>weight*((avgOf(c)??80)-80);
  const rank=c=>late(c)-bonus(c)+(wish.includes(c)?0:10)+(P.custom[c]?1:2)+(info(c).s?0:5)+info(c).p.filter(p=>!have.has(p)&&!R.has(p)).length*2;
- const tr=[...new Set([P.p1,P.p2])].map(trackReq);
+ const tr=myTracks().map(trackReq);
  (P.pick||[]).forEach(c=>{if(known(c))addC(c)});
  tr.forEach(t=>{t.core.forEach(c=>addC(c));t.must.forEach(c=>addC(c));
   let n=t.list.filter(c=>all().includes(c)).length;
   for(const c of [...t.list].sort((a,b)=>rank(a)-rank(b))){if(n>=t.min)break;if(!all().includes(c)){addC(c);n++}}});
- const labs=tr.flatMap(t=>t.lab);if(labs.length&&!all().some(c=>labs.includes(c)||T.some(t=>t.lab.includes(c))))addC(labs.includes(P.lab)?P.lab:[...labs].sort((a,b)=>bal==2?rank(a)-rank(b):early(a)-early(b)||rank(a)-rank(b))[0]);
+ if(typeof __PR=='undefined')tr.forEach(t=>{if(t.lab.length&&!t.lab.some(c=>all().includes(c)))addC(t.lab.includes(P.lab)?P.lab:t.lab[0])});
+ const labs=tr.length?tr.flatMap(t=>t.lab):T.flatMap((t,k)=>trackReq(k).lab);
+ if(!tr.length&&typeof __PR=='undefined'){const gap=c=>{const seen=new Set(),w=x=>{if(all().includes(x)||seen.has(x))return;seen.add(x);[...info(x).p,...info(x).c].filter(p=>S[p]||P.custom[p]).forEach(w)};w(c);return seen.size+(c.startsWith('36')?0:10)};const q=[...labs];while(q.length&&new Set(all().filter(x=>labs.includes(x))).size<2){q.sort((a,b)=>gap(a)-gap(b)||early(a)-early(b)||rank(a)-rank(b));addC(q.shift())}}if(labs.length&&!all().some(c=>labs.includes(c)||T.some(t=>t.lab.includes(c))))addC(labs.includes(P.lab)?P.lab:[...labs].sort((a,b)=>bal==2?rank(a)-rank(b):early(a)-early(b)||rank(a)-rank(b))[0]);
  const cores=()=>all().filter(c=>T.some(t=>t.core.includes(c)));
  for(const c of [...new Set(T.flatMap(t=>t.core))].sort((a,b)=>rank(a)-rank(b))){if(cores().length>=5)break;addC(c)}
- const mine=Object.entries(P.custom).filter(([c,u])=>u.tr!=null&&u.tr!==''&&[P.p1,P.p2].includes(+u.tr)&&!u.gen).map(x=>x[0]);
- const pool=[...new Set([...wish.filter(c=>S[c]||P.custom[c]),...mine,...[P.p1,P.p2].flatMap(k=>[...T[k].mand,...T[k].elec]),...(bal==2?T.flatMap(t=>t.elec):[])])].filter(c=>(info(c).s||Object.values(P.offer).some(o=>o[c]))&&!info(c).u).sort((a,b)=>rank(a)-rank(b));
- const need=__PR.REQ.elec-P.re;for(const c of pool){if(buckets(all()).elec>=need)break;if(!all().includes(c)&&!T.some(t=>t.lab.includes(c)))addC(c)}
+ const mine=Object.entries(P.custom).filter(([c,u])=>u.tr!=null&&u.tr!==''&&myTracks().includes(+u.tr)&&!u.gen).map(x=>x[0]);
+ const pool=[...new Set([...wish.filter(c=>S[c]||P.custom[c]),...mine,...(myTracks().length?myTracks():T.map((t,i)=>i)).flatMap(k=>[...T[k].mand,...T[k].elec]),...(bal==2?T.flatMap(t=>t.elec):[])])].filter(c=>(info(c).s||Object.values(P.offer).some(o=>o[c]))&&!info(c).u).sort((a,b)=>rank(a)-rank(b));
+ const need=__PR.REQ.elec-P.re;for(const c of pool){if(buckets(all()).elec>=need)break;if(!myTracks().length&&!wish.includes(c)&&info(c).p.some(p=>(S[p]||P.custom[p])&&!all().includes(p)))continue;if(!all().includes(c)&&!T.some(t=>t.lab.includes(c)))addC(c)}
  let g=buckets(all()).gen+P.rg,k=1;while(g<__PR.REQ.gen){const id='GEN'+k++;if(!have.has(id)){R.add(id);g+=2}}
  /* schedule */
  const kidsR=c=>[...R].filter(x=>info(x).p.includes(c));const memo={};const h=c=>memo[c]??(memo[c]=0,memo[c]=1+Math.max(-1,...kidsR(c).map(h)));
@@ -551,10 +555,10 @@ function reqCard(G){const g=G.filter(x=>x.n>0),n=g.length,dn=g.filter(x=>x.d>=x.
  const el=document.querySelector('#sumreq');if(el)el.textContent=n?`${pn} מתוך ${n} דרישות מתוכננות במלואן`:'';
  const w=(v,x)=>Math.min(100,100*v/x.n);
  return card('req','דרישות התואר',`${pn} מתוך ${n} דרישות מתוכננות במלואן`,state(dn,pn,n),'<p class="rleg"><i class="d"></i>הושלם<i class="p"></i>מתוכנן</p>'+g.map(x=>`<div class="rline"><b>${x.t}</b><div class="rbar2"><i style="width:${w(x.p,x)}%"></i><i style="width:${w(x.d,x)}%"></i></div><span>${x.txt||`הושלם ${num(x.d)} · מתוכנן ${num(x.p)} מתוך ${x.n}${x.u?' '+x.u:''}`}</span>${mark(x.p>=x.n)}</div>${x.note?`<p class="rnote">${x.note}</p>`:''}`).join(''))}
-function trackCards(got,pc,labs,pick){const list=[...new Set([P.p1,P.p2])].map(k=>{const t=trackReq(k);
+function trackCards(got,pc,labs,pick){const list=myTracks().map(k=>{const t=trackReq(k);
   const secs=[[t.core.length>1?'קורסי ליבה חובה':'קורס ליבה חובה',t.core,t.core.length],['קורסי חובה',t.must,t.must.length],
    [`חובת בחירה — יש לבחור לפחות ${t.min} מתוך ${t.list.length} קורסים`,t.list,Math.min(t.min,t.list.length)],
-   [`דרישת מעבדה — יש לבחור אחת מתוך ${labs.length} אפשרויות`,t.lab&&t.lab.length?labs:[],1,true]].filter(x=>x[1].length&&x[2]>0);
+   (L=>[L.length==1?'מעבדת חובת מסלול':`דרישת מעבדה — יש לבחור אחת מתוך ${L.length} אפשרויות`,L,1,true])(typeof __PR=='undefined'?t.lab||[]:t.lab&&t.lab.length?labs:[])].filter(x=>x[1].length&&x[2]>0);
   if(!secs.length)return '';
   const have=(l,set)=>l.filter(c=>set.has(c)).length,dn=secs.filter(x=>have(x[1],got)>=x[2]).length,pn=secs.filter(x=>have(x[1],pc)>=x[2]).length,n=secs.length;
   const badge=(c,sec)=>got.has(c)?['done','הושלם']:pc.has(c)?['plan','מתוכנן']:sec[3]&&have(sec[1],pc)?['no','חלופה — לא נבחרה']:have(sec[1],pc)>=sec[2]||sec[2]<sec[1].length?['no','לא נבחר']:['miss','חסר'];
@@ -612,7 +616,7 @@ function detailView(c){const w=where(c),i=info(c),e=w.e,sems=vis(),ok=!reqsOf(c)
  const av=AVG[c],avh=!HASAVG?'':`<h3>ממוצע עבר</h3>`+(av?`<div class="avbig"><b>${av[0].toFixed(1)}</b> <span>ממוצע הקורס במחלקה, לפי ${av[1]==1?'סמסטר אחד':av[1]+' סמסטרים'}</span></div><div class="avl">${(av[2]||[]).map((v,k)=>v?`<span><small dir="ltr">${TERMN[k]}</small><b>${v.toFixed(1)}</b></span>`:'').join('')}</div>`:'<p class="csum">אין נתון על הקורס בקובץ הממוצעים.</p>');
  const opts=v=>sems.map(k=>`<option value="${k}" ${k==v?'selected':''}>${semL(k)} · ${SEMN(k)}</option>`).join('');
  let h=`<div class="crow1"><span class="bdg ${chip[0]}">${chip[1]}</span>${e&&!w.done?'<button class="primary" data-cdone>סימון כהושלם</button>':e&&e.st=='done'&&e.grade==null?'<button data-cundo>ביטול הסימון</button>':''}</div>`;
- if(!c.startsWith('GEN')){const gn=typeof __PR!='undefined',ks=gn&&!__PR.tracks?[]:[...new Set([P.p1,P.p2])],auto=BASEC.includes(c)?'קורס חובה':PROJ.includes(c)?'פרויקט':i.gen?'קורס כללי':T.some(t=>t.core.includes(c))?'ליבה':ks.some(k=>(ALLMAND[k]||[]).includes(c))?'חובת מסלול':T.some(t=>t.lab.includes(c))?'מעבדה':'בחירה';
+ if(!c.startsWith('GEN')){const gn=typeof __PR!='undefined',ks=myTracks(),auto=BASEC.includes(c)?'קורס חובה':PROJ.includes(c)?'פרויקט':i.gen?'קורס כללי':T.some(t=>t.core.includes(c))?'ליבה':ks.some(k=>(ALLMAND[k]||[]).includes(c))?'חובת מסלול':T.some(t=>t.lab.includes(c))?'מעבדה':'בחירה';
   const types=[['',`לפי השנתון (${auto})`],['mand','קורס חובה'],['core','ליבה'],...ks.map(k=>['t'+k,'חובת מסלול: '+T[k].name]),['elec','בחירה'],['lab','מעבדה'],['proj','פרויקט'],['gen','כללי']].filter(x=>!gn||!['core','lab','proj'].includes(x[0]));
   h+=`<label class="crow1">סוג הקורס <select id="cdtype">${types.map(([v,t])=>`<option value="${v}" ${typeOf(c)==v?'selected':''}>${t}</option>`).join('')}</select></label>`}
  if(bguOn()&&!c.startsWith('GEN')&&c!='15315051')h+=`<label class="crow1"><input type="checkbox" data-ceng ${isEng(c)?'checked':''}> הקורס ניתן באנגלית</label>`;
@@ -662,7 +666,7 @@ let wz=null;
 const inHand=c=>{const w=where(c);return w.done||w.planned};
 const open4=l=>[...new Set(l)].filter(c=>known(c)&&!inHand(c)&&(info(c).s||Object.values(P.offer).some(o=>o[c]))&&!info(c).u);
 const byAvg=l=>wz.a.bal>0?[...l].sort((a,b)=>(avgOf(b)??80)-(avgOf(a)??80)):l;
-function wizSteps(){const ks=[...new Set([P.p1,P.p2])],tr=ks.map(k=>[k,trackReq(k)]),steps=[];
+function wizSteps(){const ks=myTracks(),tr=ks.map(k=>[k,trackReq(k)]),steps=[];
  if(HASAVG)steps.push({id:'bal',title:'מה הכי חשוב לך?',one:true,opts:[['1','איזון בין מסלול לממוצע'],['2','מקסימום ממוצע'],['0','חובות המסלולים בלבד']]});
  const must=new Set(tr.flatMap(([k,t])=>[...t.core,...t.must]));const chosen=()=>new Set(Object.values(wz.a.pick).flat());
  for(const [k,t] of tr){const need=Math.min(t.min,t.list.length)-t.list.filter(c=>inHand(c)||must.has(c)).length,o=open4(t.list).filter(c=>!must.has(c));
@@ -696,6 +700,35 @@ wizBox.addEventListener('change',e=>{if(e.target.name!='w')return;const s=wizSte
 wizBox.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;if('wx' in d)return wizClose();if('wskip' in d)return wizDone();
  if('wprev' in d)wz.i--;else if('wnext' in d)wz.i++;wizRender()});
 addEventListener('keydown',e=>{if(e.key=='Escape'&&wz)wizClose()});
+/* inside every semester: the courses framed by what they count for */
+function kindOf(c){const gn=typeof __PR!='undefined',ks=myTracks(),ty=typeOf(c),track=k=>({key:'3'+ks.indexOf(k),t:ks.indexOf(k)<0?'מסלול '+T[k].name:'מסלול '+'אב'[ks.indexOf(k)]+'׳'}),
+  K={mand:{key:'1',t:'קורסי חובה'},core:{key:'2',t:'ליבה'},elec:{key:'5',t:'בחירה'},lab:{key:'6',t:'מעבדה'},proj:{key:'7',t:'פרויקט'},gen:{key:'8',t:'כללי'}};
+ if(ty)return ty[0]=='t'&&T[+ty.slice(1)]?track(+ty.slice(1)):K[ty]||K.elec;
+ if(c.startsWith('GEN')||info(c).gen)return K.gen;if(c=='15315051'||BASEC.includes(c))return K.mand;if(PROJ.includes(c))return K.proj;
+ if(T.some(t=>t.core.includes(c)))return K.core;
+ const mine=ks.filter(k=>{const t=trackReq(k);return [...t.core,...t.must,...t.list,...(t.lab||[])].includes(c)});
+ return mine.length>1?{key:'4',t:'שני המסלולים'}:mine.length?track(mine[0]):K.elec}
+/* which of the two chosen tracks a course serves, as a short letter */
+function trackTag(c){const ks=myTracks();
+ const l=ks.map((k,i)=>{const t=trackReq(k),y=T[k];return [...t.core,...t.must,...t.list,...(t.lab||[]),...(typeOf(c)?[]:[...(y.core||[]),...(y.mand||[]),...(y.elec||[])])].includes(c)?'אב'[i]:''}).filter(Boolean);
+ return l.length>1?'מסלול א׳+ב׳':l.length?`מסלול ${l[0]}׳`:''}
+const GKEYS=['1','2','30','31','4','5','6','7','8'];
+const grpOrder=()=>P.reo&&P.gorder?[...P.gorder,...GKEYS.filter(k=>!P.gorder.includes(k))]:GKEYS;
+const grpRank=k=>{const i=grpOrder().indexOf(k);return i<0?99:i};
+/* the tabs keep the order the user dragged them into */
+function applyTabs(){const nav=$('#mnav');if(!nav)return;nav.classList.toggle('reo',!!P.reo);for(const b of nav.children){const i=P.reo&&P.tabs?P.tabs.indexOf(b.dataset.m):-1;b.style.order=P.reo&&P.tabs?(i<0?99:i):''}}
+/* what track a and track b are, beside the title; and the track fields follow "no track yet" */
+function trackUI(){const ks=myTracks(),leg=$('#tleg'),nt=$('#notrack');if(nt)nt.checked=!!P.notrack;
+ for(const id of ['#p1','#p2']){const l=$(id)?.closest('label');if(l)l.hidden=!!P.notrack}
+ if(leg){leg.hidden=!(P.grp&&ks.length);leg.textContent=ks.map((k,i)=>`מסלול ${'אב'[i]}׳: ${T[k].name}`).join(' · ')}}
+function groupSems(){const box=$('#grp');if(box)box.checked=!!P.grp;if(!P.grp)return;
+ for(const col of $('#sems').querySelectorAll('.sm')){const groups={};for(const card of col.querySelectorAll(':scope>.cc')){const k=kindOf(card.dataset.c),tag=k.key[0]=='3'||k.key=='4'||k.key=='8'?'':trackTag(card.dataset.c),line=card.querySelector('.top')?.nextElementSibling;
+   if(tag&&line){const m=document.createElement('span');m.className='ttag';m.textContent=tag;line.append(' ',m)}(groups[k.key]=groups[k.key]||{t:k.t,l:[]}).l.push(card)}
+  for(const key of Object.keys(groups).sort((a,b)=>grpRank(a)-grpRank(b))){const g=document.createElement('div'),h=document.createElement('div');g.className='cgrp';g.dataset.g=key;h.className='gl';h.textContent=groups[key].t;g.append(h,...groups[key].l);col.append(g)}}}
+/* a lab in each chosen track; before a track is chosen, two labs of any track */
+function labGroup(got,pc,labs){const ks=myTracks(),any=T.flatMap((t,k)=>trackReq(k).lab),
+  n=ks.length||2,count=set=>ks.length?ks.filter(k=>trackReq(k).lab.some(c=>set.has(c))).length:Math.min(n,new Set(any.filter(c=>set.has(c))).size);
+ return {t:'מעבדות מסלול',d:count(got),p:count(pc),n,pill:1}}
 function degreeGroups(){const rec=records(),ok=rec.filter(passed),planned=rec.filter(e=>!failed(e)||P.c.some(x=>same(x.code)==same(e.code)&&x.st=='plan'));
  const got=new Set(ok.map(e=>e.code)),pc=new Set(planned.map(e=>e.code)),cnt=(l,set)=>l.filter(c=>set.has(c)).length,bd=buckets(ok.map(e=>e.code)),bp=buckets(planned.map(e=>e.code));
  const G=[{t:'קורסי חובה',d:cnt(baseReq(),got),p:cnt(baseReq(),pc),n:baseReq().length},
@@ -719,16 +752,17 @@ const semTxt=c=>({A:'סמסטר א׳',B:'סמסטר ב׳',AB:'א׳ וב׳'})[inf
 function ditem(c){return `<div class="ditem" data-c="${c}"><span>${name(c)}<small>${info(c).cr} נק״ז</small></span><button data-dadd="${c}" title="הוסף לסמסטר המתאים הראשון">+</button></div>`}
 function sideMine(){const have=c=>{const w=where(c);return w.done||w.planned},sec=(t,note,l)=>`<h4>${t}</h4>${note?`<p class="csum">${note}</p>`:''}${l.map(ditem).join('')}`;
  let h='';const must=[...new Set([...baseReq(),...PROJ])].filter(c=>known(c)&&!have(c));if(must.length)h+=sec(`קורסי חובה שחסרים (${must.length})`,'',must);
- const ks=[...new Set([P.p1,P.p2])],labs=[...new Set(ks.flatMap(k=>trackReq(k).lab))];
+ const ks=myTracks(),labs=[...new Set(ks.flatMap(k=>trackReq(k).lab))];
  for(const k of ks){const t=trackReq(k),need=[...new Set([...t.core,...t.must])].filter(c=>known(c)&&!have(c)&&!must.includes(c)),more=Math.min(t.min,t.list.length)-t.list.filter(have).length;
   if(need.length)h+=sec(`${T[k].name}: חובות מסלול`,'',need);
   if(more>0)h+=sec(`${T[k].name}: בחרו עוד ${more}`,'',t.list.filter(c=>known(c)&&!have(c)&&!need.includes(c)))}
- if(labs.length&&!labs.some(have))h+=sec('מעבדה: בחרו אחת','',labs.filter(known));
+ if(typeof __PR=='undefined')for(const k of ks){const l=trackReq(k).lab;if(l.length&&!l.some(have))h+=sec(`${T[k].name}: מעבדת מסלול`,'',l.filter(known))}
+ else if(labs.length&&!labs.some(have))h+=sec('מעבדה: בחרו אחת','',labs.filter(known));
  for(const g of degreeGroups())if(g.p<g.n&&g.t.startsWith('קורס')&&g.t.includes('כלל'))h+=`<h4>קורסים כלליים</h4><p class="csum">חסרים ${num(g.n-g.p)} נק״ז</p><button data-dgen>+ קורס כללי (2 נק״ז)</button>`;
  const rest=degreeGroups().filter(g=>g.n>0&&g.p<g.n&&(g.u||g.t.includes('אנגלית'))&&!g.t.includes('כלל')).map(g=>`<li>${g.t}: חסרים ${num(g.n-g.p)} ${g.u||''}</li>`);
  if(rest.length)h+=`<h4>עוד חסר לתואר</h4><ul>${rest.join('')}</ul>`;
  return h||'<p class="ok2">כל החובות משובצות.</p>'}
-function sideOther(){const ks=[...new Set([P.p1,P.p2])],mine=new Set([...BASEC,...PROJ,...ks.flatMap(k=>{const t=trackReq(k);return [...t.core,...t.must,...t.list,...(t.lab||[])]})]);
+function sideOther(){const ks=myTracks(),mine=new Set([...BASEC,...PROJ,...ks.flatMap(k=>{const t=trackReq(k);return [...t.core,...t.must,...t.list,...(t.lab||[])]})]);
  const ok=c=>{const w=where(c);return known(c)&&!mine.has(c)&&!w.done&&!w.planned&&(!dq||name(c).includes(dq)||c.includes(dq))&&(info(c).s||Object.values(P.offer).some(o=>o[c]))&&!info(c).u};
  const cores=[...new Set(T.flatMap(t=>t.core))].filter(ok),el=[...new Set([...T.flatMap(t=>[...t.mand,...t.elec,...t.lab]),...Object.keys(P.custom).filter(c=>!c.startsWith('GEN'))])].filter(c=>ok(c)&&!cores.includes(c)).sort((a,b)=>name(a).localeCompare(name(b),'he'));
  return `<input id="dq" placeholder="חיפוש" value="${clean(dq)}">${cores.length?'<h4>קורסי ליבה מחוץ למסלולים שלי</h4>'+cores.map(ditem).join(''):''}${el.length?'<h4>קורסי בחירה נוספים</h4>'+el.map(ditem).join(''):''}${!cores.length&&!el.length?'<p class="csum">אין קורסים להצגה.</p>':''}`}
@@ -777,7 +811,7 @@ function simDraw(){if(!simEl)return;if(P.draftB){P.alts=[...(P.alts||[]),{n:dnum
   <details class="ddone"><summary>כבר השלמתי: ${done.length} קורסים, ${doneCr} נק״ז (לא צריך לתכנן אותם)</summary>${Object.keys(byS).sort((a,b)=>a-b).map(s=>`<p><b>${semL(+s)}:</b> ${byS[s].join(', ')}</p>`).join('')}</details>
   <div class="dwrap"><aside id="simside"><div class="dtabs"><button data-dt="mine" class="${dTab=='mine'?'on':''}">החובות שלי</button><button data-dt="other" class="${dTab=='other'?'on':''}">בחירה וליבה נוספים</button></div>${dTab=='mine'?sideMine():sideOther()}</aside>
   <div class="dmain"><div id="simb">${cols}<button id="dsemadd">+ סמסטר</button></div><p class="csum">גוררים קורסים בין סמסטרים, או מהרשימה לסמסטר. גרירה חזרה לרשימה מסירה. בטלפון: לחיצה ארוכה, או כפתור +.</p></div></div>
-  <div class="dtracks"><h3>חובות המסלולים שלי (בחירה ידנית, לא חובה)</h3><p class="csum">אפשר לתת לסימולטור לעשות הכל ב"בנה הכל אוטומטית". ואם רוצים לבחור לבד: "+" מוסיף קורס לטיוטה, "✕" מסיר, ואז "השלם את שאר הקורסים".</p>${(()=>{const rec=records(),got=new Set(rec.filter(passed).map(e=>e.code)),pc=new Set(rec.filter(e=>!failed(e)||P.c.some(x=>x.code==e.code&&x.st=='plan')).map(e=>e.code));return trackCards(got,pc,[...new Set([P.p1,P.p2].flatMap(k=>trackReq(k).lab))],true)})()}</div>`});
+  <div class="dtracks" ${myTracks().length?'':'hidden'}><h3>חובות המסלולים שלי (בחירה ידנית, לא חובה)</h3><p class="csum">אפשר לתת לסימולטור לעשות הכל ב"בנה הכל אוטומטית". ואם רוצים לבחור לבד: "+" מוסיף קורס לטיוטה, "✕" מסיר, ואז "השלם את שאר הקורסים".</p>${(()=>{const rec=records(),got=new Set(rec.filter(passed).map(e=>e.code)),pc=new Set(rec.filter(e=>!failed(e)||P.c.some(x=>x.code==e.code&&x.st=='plan')).map(e=>e.code));return trackCards(got,pc,[...new Set(myTracks().flatMap(k=>trackReq(k).lab))],true)})()}</div>`});
  const b=simEl.querySelector('#simb'),side=simEl.querySelector('#simside');if(sc!==undefined)b.scrollLeft=sc;if(ss!==undefined)side.scrollTop=ss}
 /* going over the per-semester credit limit is only offered, with the reason, and needs an explicit yes */
 const EXTRA=4;let over=[],overSig='',ackSig='';
@@ -871,25 +905,26 @@ function draw2(){calcNow();save();
  $('#rmsg').innerHTML=reserve()>10?'<span class="warn">סה״כ מעל 10 נק״ז</span>':`סה״כ ${reserve()} מתוך 10`;
  /* semesters */
  drawSugg();
- const shown=vis();$('#sems').innerHTML=shown.map((s,num)=>{const es=P.c.map((e,i)=>[e,i]).filter(x=>x[0].sem==s),cr=es.reduce((a,[e])=>a+(rec.includes(e)||e.st=='plan'?info(e.code).cr:0),0),av=gradeAvg(e=>e.sem==s&&e.st!='plan'&&!superseded(e)),av2=gradeAvg(e=>e.sem==s&&e.st=='plan');
+ const shown=vis();$('#sems').innerHTML=shown.map((s,num)=>{const es=P.c.map((e,i)=>[e,i]).filter(x=>x[0].sem==s).sort((a,b)=>P.reo?(P.ord?.[a[0].code]??99)-(P.ord?.[b[0].code]??99):0),cr=es.reduce((a,[e])=>a+(rec.includes(e)||e.st=='plan'?info(e.code).cr:0),0),av=gradeAvg(e=>e.sem==s&&e.st!='plan'&&!superseded(e)),av2=gradeAvg(e=>e.sem==s&&e.st=='plan');
   return `<div class="sm" data-s="${s}"><h3><span class="sn">${semNo(s,shown)}${s==NOW?' (נוכחי)':''}</span><button class="kebab" data-smenu="${s}" aria-label="אפשרויות סמסטר">⋮</button><span class="sy">${SEMN(s).replace(' קיץ','')}</span><small>${cr} נק״ז${av.w?' · ממוצע '+av.a.toFixed(1):av2.w?' · צפוי '+av2.a.toFixed(1):''}</small></h3>`+es.map(([e,i])=>{const pr=problems(e),co=info(e.code);
    return `<div class="cc ${superseded(e)?'old':passed(e)?'ok':failed(e)?'fail':''}" data-i="${i}" data-c="${e.code}"><div class="top"><span>${name(e.code)}</span><button class="ck" data-cmenu aria-label="אפשרויות קורס">⋮</button></div><div><span dir="ltr">${code2(e.code)}</span> · ${co.cr} נק״ז</div>
    <div class="ctl"><button data-ged>${gradeText(e)} ✎</button></div>${ed&&ed.i==i?editor(e):''}
    ${superseded(e)?'<div>הוחלף בציון מאוחר יותר, לא נספר</div>':!rec.includes(e)?'<div class="warn">קורס חוזר, בתואר הנק״ז נספרים פעם אחת</div>':failed(e)?'<div class="warn">נכשל</div>':''}${pr.map(p=>`<div class="${p==NOFFER?'soft':'warn'}">⚠ ${p}</div>`).join('')}</div>`}).join('')+(P.sugg||[]).map((g,i)=>g.sem==s&&g.show&&!inPlan(g)?`<div class="cc pend" data-c="${g.code}"><div class="top"><span>${name(g.code)}</span></div><div><span dir="ltr">${code2(g.code)}</span> · ${info(g.code).cr} נק״ז · הצעה, ממתין לאישור</div><div class="ctl"><button class="okb" data-pok="${i}">אשר ✓</button><button data-pno="${i}">✕ לא</button></div></div>`:'').join('')+'</div>'}).join('');
+ trackUI();groupSems();applyTabs();const rb=$('#reo');if(rb)rb.checked=!!P.reo;$('#sems').classList.toggle('reo',!!P.reo);
  /* blocked */
  let h='';
  for(const e of rec.filter(failed)){const [d]=forward(e.code),k=Object.keys(d),co=Object.keys(S).filter(c=>S[c].c.includes(e.code));
   h+=`<p class="warn">נכשלת: ${name(e.code)}</p><p>${k.length?'חוסם קדימה: '+k.map(name).join(', '):'לפי השנתון אינו קורס קדם לאף קורס.'}${co.length?' הוא צמוד ל: '+co.map(c=>name(c)+(ok.some(x=>x.code==c)?' (כבר עברת)':'')).join(', ')+'.':''}${P.c.some(x=>x.code==e.code&&x.st=='plan')?' קורס חוזר מתוכנן.':' <b>לא תוכנן קורס חוזר.</b>'}</p>`}
  const bad=P.c.filter(e=>problems(e).length).sort((a,b)=>a.sem-b.sem);
  h+=bad.length?'<p><b>בתוכנית שלך:</b></p><ul>'+bad.map(e=>`<li><b>${name(e.code)}</b> ב־${SEMN(e.sem)}: ${problems(e).join(' · ')}</li>`).join('')+'</ul>':'<p class="ok2">אין בתוכנית קורסים חסומים.</p>';
- const got=new Set(ok.map(e=>e.code));const pool=[...new Set([...baseReq(),...[P.p1,P.p2].flatMap(k=>[...T[k].core,...T[k].mand,...T[k].elec,...T[k].lab]),...Object.keys(P.custom)])].filter(c=>!got.has(c));
+ const got=new Set(ok.map(e=>e.code));const pool=[...new Set([...baseReq(),...myTracks().flatMap(k=>[...T[k].core,...T[k].mand,...T[k].elec,...T[k].lab]),...Object.keys(P.custom)])].filter(c=>!got.has(c));
  const bl=pool.map(c=>[c,info(c).p.filter(p=>(S[p]||P.custom[p])&&!got.has(p))]).filter(x=>x[1].length);
  h+=`<details><summary>עדיין לא פתוחים להרשמה לפי מה שעברת (${bl.length}), כולל קורסי בחירה</summary><ul>`+bl.map(([c,m])=>`<li><b>${name(c)}</b>: חסר ${m.map(name).join(', ')}</li>`).join('')+'</ul></details>';
  $('#blocked').innerHTML=h;
  /* requirements */
  const bd=buckets(ok.map(e=>e.code)),bp=buckets(planned.map(e=>e.code));
  const pc=new Set(planned.map(e=>e.code)),cnt=(l,set)=>l.filter(c=>set.has(c)).length;
- const labs=[...new Set([P.p1,P.p2].flatMap(k=>trackReq(k).lab))];
+ const labs=[...new Set(myTracks().flatMap(k=>trackReq(k).lab))];
  let r=reqCard(degreeGroups())+(__PR.tracks?trackCards(got,pc,labs):'');
  $('#reqs').innerHTML=r;
  /* target */
@@ -903,7 +938,7 @@ function draw2(){calcNow();save();
  cdRender();simDraw();if($('#offbox').open)offerList();$('#customs').innerHTML=Object.keys(P.custom).filter(c=>!c.startsWith('GEN')).map(c=>`<span class="tag">${name(c)} ${fmt(c)} <button data-rmc="${c}">✕</button></span>`).join('');
 }
 function offerList(){const s=+$('#o_sem').value,q=$('#o_q').value.trim();
- const mine=new Set([...BASEC,...PROJ,...P.c.map(e=>e.code),...Object.keys(P.custom),...[P.p1,P.p2].flatMap(k=>[...T[k].core,...T[k].mand,...T[k].elec,...T[k].lab])]);
+ const mine=new Set([...BASEC,...PROJ,...P.c.map(e=>e.code),...Object.keys(P.custom),...myTracks().flatMap(k=>[...T[k].core,...T[k].mand,...T[k].elec,...T[k].lab])]);
  const all=[...new Set([...Object.keys(S),...Object.keys(P.custom)])].filter(c=>($('#o_all').checked||mine.has(c))&&(!q||name(c).includes(q)||fmt(c).includes(q)||c.includes(q))).sort((a,b)=>name(a).localeCompare(name(b),'he'));
  $('#o_list').innerHTML=`<p>${all.filter(c=>offered(c,s)).length} מסומנים מתוך ${all.length}</p><div class="olist">`+all.filter(c=>!c.startsWith('GEN')).map(c=>`<label class="${P.offer[s]&&c in P.offer[s]?'chg':''}"><input type="checkbox" data-o="${c}" ${offered(c,s)?'checked':''}> ${name(c)} <small dir="ltr">${fmt(c)}</small></label>`).join('')+'</div>'}
 function syncForm(){P.start=P.start||todayYear();calcNow();if($('#g_year'))$('#g_year').innerHTML=opt(YEARS.map(y=>[y,HEB[y]]),P.start);const tr=T.map((t,i)=>[i,t.name]);$('#p1').innerHTML=opt(tr,P.p1);$('#p2').innerHTML=opt(tr,P.p2);$('#pmax').value=P.max;$('#plab').value=P.lab||'';$('#pbal').value=P.bal??1;$('#rg').value=P.rg;$('#re').value=P.re;$('#pass').value=P.pass;$('#target').value=P.target;
@@ -936,7 +971,7 @@ function removeSem(k){P.c=P.c.filter(e=>e.sem!=k);P.sugg=(P.sugg||[]).filter(g=>
  if(k%1)P.summer=(P.summer||[]).filter(x=>x!=k);
  else{P.off=[...new Set([...(P.off||[]),k])];while(P.n>1&&P.off.includes(P.n-1)&&!P.c.some(e=>e.sem==P.n-1)){P.off=P.off.filter(x=>x!=P.n-1);P.n--}}
  ed=null;draw2()}
-window.TTAPI={get P(){return P},get NOW(){return NOW},SEMY,SEMN,name,bguOn};
+window.TTAPI={tabs:()=>applyTabs(),get P(){return P},get NOW(){return NOW},SEMY,SEMN,name,bguOn};
 function semItems(s){const v=vis(),es=P.c.filter(e=>e.sem==s),open=es.filter(e=>e.st=='plan'),back=(P.off||[]).filter(k=>k<s&&!v.includes(k));
  const rename=Object.assign([],{name:{v:(P.names&&P.names[s])||'',fn:t=>{P.names={...P.names,[s]:clean(t)};if(!P.names[s])delete P.names[s];draw2()}}});
  const out=[{t:'שנה שם',ic:'edit',key:'rename',ask:rename}];
@@ -957,6 +992,24 @@ function courseItems(x){const done=x.st!='plan',i=()=>P.c.indexOf(x),upd=fn=>()=
   {t:'העברה לסמסטר',ic:'move',key:'move',sub:()=>vis().filter(k=>k!=x.sem).map(k=>({t:semNo(k)+' · '+SEMN(k),ic:k%1?'sun':'move',key:'to'+k,fn:upd(()=>{x.sem=k;ed=null})}))},
   {t:'פרטי הקורס',ic:'info',key:'info',fn:()=>cdOpen(x.code)},{sep:1},
   {t:'הסרה מהתוכנית',ic:'trash',key:'del',danger:1,fn:upd(()=>{P.c.splice(i(),1);ed=null;if(x.code.startsWith('GEN')&&!P.c.some(y=>y.code==x.code))delete P.custom[x.code]})}]}
+$('#reo').onchange=e=>{P.reo=e.target.checked;draw2()};
+/* dragging a tab or a group title; a course card is handled with the move between semesters */
+let ro=null,roAt=0;
+const roEnd=()=>{if(!ro)return;clearTimeout(ro.timer);ro.el.classList.remove('dragging');ro=null};
+const roStart=()=>{ro.on=true;ro.el.classList.add('dragging')};
+document.addEventListener('pointerdown',e=>{if(!P.reo||e.button)return;const tab=e.target.closest('#mnav button'),gl=e.target.closest('#sems .cgrp>.gl');if(!tab&&!gl)return;roEnd();
+ ro={el:tab||gl.parentElement,tab:!!tab,x:e.clientX,y:e.clientY,touch:e.pointerType!='mouse',on:false};if(ro.touch)ro.timer=setTimeout(roStart,300)});
+document.addEventListener('pointermove',e=>{if(!ro)return;if(!ro.on){const far=Math.hypot(e.clientX-ro.x,e.clientY-ro.y);if(ro.touch){if(far>10)roEnd();return}if(far<6)return;roStart()}
+ if(!ro.tab)return;const to=document.elementFromPoint(e.clientX,e.clientY)?.closest('#mnav button');if(!to||to==ro.el)return;
+ const l=[...$('#mnav').children].sort((a,b)=>(+a.style.order||0)-(+b.style.order||0)).map(b=>b.dataset.m),from=l.indexOf(ro.el.dataset.m),at=l.indexOf(to.dataset.m);l.splice(from,1);l.splice(at,0,ro.el.dataset.m);P.tabs=l;applyTabs()});
+document.addEventListener('pointerup',e=>{if(!ro)return;const d=ro;roEnd();if(!d.on)return;roAt=Date.now();if(d.tab)return save();
+ const to=document.elementFromPoint(e.clientX,e.clientY)?.closest('#sems .cgrp');if(!to||to.dataset.g==d.el.dataset.g)return;
+ const l=grpOrder().filter(k=>k!=d.el.dataset.g),r=to.getBoundingClientRect();l.splice(l.indexOf(to.dataset.g)+(e.clientY>r.top+r.height/2?1:0),0,d.el.dataset.g);P.gorder=l;draw2()});
+document.addEventListener('pointercancel',roEnd);
+document.addEventListener('touchmove',e=>{if(ro&&ro.on)e.preventDefault()},{passive:false});
+document.addEventListener('click',e=>{if(Date.now()-roAt<350&&e.target.closest('#mnav button')){e.stopPropagation();e.preventDefault()}},true);
+$('#notrack')&&($('#notrack').onchange=e=>{P.notrack=e.target.checked;draw2()});
+$('#grp').onchange=e=>{P.grp=e.target.checked;draw2()};
 $('#sems').onclick=ev=>{const t=ev.target.closest('button'),card=ev.target.closest('.cc');if(!t)return;const q=t.dataset;
  if('smenu' in q)return popMenu(t,semItems(+q.smenu));
  if('cmenu' in q){ev.stopPropagation();return popMenu(t,courseItems(P.c[+card.dataset.i]))}
@@ -983,7 +1036,10 @@ $('#sems').addEventListener('pointerdown',e=>{const card=e.target.closest('.cc')
  drag={card,x:e.clientX,y:e.clientY,touch:e.pointerType!='mouse'};if(drag.touch)drag.timer=setTimeout(dragBegin,350)});
 document.addEventListener('pointermove',e=>{if(!drag)return;if(!drag.ghost){const far=Math.hypot(e.clientX-drag.x,e.clientY-drag.y);if(drag.touch){if(far>10)dragEnd();return}if(far<6)return;dragBegin()}dragMove(e.clientX,e.clientY)});
 document.addEventListener('pointerup',e=>{if(!drag)return;const to=drag.ghost&&dropAt(e.clientX,e.clientY),card=drag.card,sim=drag.sim;dragEnd();if(!to)return;if(sim)return simDrop(card,to);const k=+to.dataset.s,p=card.querySelector('[data-pok]');
- const x=p?P.sugg[+p.dataset.pok]:P.c[+card.dataset.i];if(!x||x.sem==k)return;x.sem=k;ed=null;draw2()});
+ const x=p?P.sugg[+p.dataset.pok]:P.c[+card.dataset.i];if(!x||(x.sem==k&&(!P.reo||p||!to.matches('.sm'))))return;
+ if(P.reo&&!p&&to.matches('.sm')){const l=[...to.querySelectorAll('.cc[data-i]')].filter(c=>c.dataset.c!=x.code),at=l.findIndex(c=>{const r=c.getBoundingClientRect();return e.clientY<r.top+r.height/2}),codes=l.map(c=>c.dataset.c);
+  codes.splice(at<0?codes.length:at,0,x.code);P.ord={...P.ord};codes.forEach((c,i)=>P.ord[c]=i)}
+ x.sem=k;ed=null;draw2()});
 document.addEventListener('pointercancel',dragEnd);
 document.addEventListener('touchmove',e=>{if(drag&&drag.ghost)e.preventDefault()},{passive:false});
 document.addEventListener('contextmenu',e=>{if(drag)e.preventDefault()});
@@ -1135,7 +1191,7 @@ const stepList=()=>[
  {k:'plan',t:'תכנון ראשון',d:'כמה שאלות קצרות ומקבלים סימולציית תכנון לעריכה.',where:'לשונית סימולציית תכנון',done:()=>!!P.draft||P.chk?.plan=='done',go:'בנה לי תוכנית'}];
 const state=s=>s.done()?'done':P.chk?.[s.k]=='skip'?'skip':'';
 function form(id){const y=YEARS.map(y=>[y,/\(/.test(HEB[y])?HEB[y]:HEB[y]+' ('+y+'/'+String(y+1).slice(2)+')']);
- return `<div class="frm pfrm"><label>התחלתי ללמוד ב־<select data-b="start">${opt(y,P.start)}</select></label>${T.length?`<label>מסלול א׳ <select data-b="p1">${opt(trs(),P.p1)}</select></label><label>מסלול ב׳ <select data-b="p2">${opt(trs(),P.p2)}</select></label>`:''}</div>
+ return `<div class="frm pfrm"><label>התחלתי ללמוד ב־<select data-b="start">${opt(y,P.start)}</select></label>${T.length?`<label><input type="checkbox" data-b="notrack" ${P.notrack?'checked':''}> עדיין בלי מסלול (נבחר בשנה ג׳)</label>`:''}${T.length&&!P.notrack?`<label>מסלול א׳ <select data-b="p1">${opt(trs(),P.p1)}</select></label><label>מסלול ב׳ <select data-b="p2">${opt(trs(),P.p2)}</select></label>`:''}</div>
  <div class="frm pfrm">${$('#progbox')?`<label><input type="checkbox" data-b="bgu" ${P.bgu?'checked':''}> אני לומד באוניברסיטת בן-גוריון</label>`:''}${bguOn()?`<label><input type="checkbox" data-b="exEng" ${P.exEng?'checked':''}> יש לי פטור מאנגלית (לא צריך ״מתקדמים ב׳״)</label>`:''}</div>`}
 function setBasic(el){const k=el.dataset.b;
  if(k=='start'){setStart(+el.value);P.start=+el.value;calcNow();P.from=P.c.some(e=>e.sem==NOW)?NOW+1:NOW}
@@ -1144,7 +1200,7 @@ function setBasic(el){const k=el.dataset.b;
 let msg='',sig='';
 function paint(force){const L=stepList(),n=L.filter(s=>state(s)).length,cur=L.find(s=>!state(s));
  const mini=$('#chkmini'),prof=$('#profile');
- const now=JSON.stringify([L.map(state),P.start,P.p1,P.p2,P.exEng,P.bgu,T.length,msg,ov.hidden]);if(!force&&now==sig)return;sig=now;
+ const now=JSON.stringify([L.map(state),P.start,P.p1,P.p2,P.notrack,P.exEng,P.bgu,T.length,msg,ov.hidden]);if(!force&&now==sig)return;sig=now;
  if(mini)mini.innerHTML=`<b>📋 צ׳ק-ליסט התחלה: ${n} מתוך ${L.length}</b><button data-copen>${n<L.length?'המשך':'פתיחה'}</button>`;
  if(prof)prof.innerHTML='<h3>פרטים בסיסיים</h3>'+form('set');
  if(ov.hidden)return;
@@ -1395,7 +1451,7 @@ table();tracks();
  nav.onclick=e=>{const b=e.target.closest('button');if(!b)return;show(b.dataset.m);if(view=='sems')focusNow()};
  document.querySelector('.tabs').before(nav);window.goView=show;
  plan.addEventListener('click',e=>{if(e.target.closest('[data-gview],[data-gall]'))show('sems')});
- let first;try{first=sessionStorage.getItem('view')}catch(e){}show(first||(sems.querySelector('.cc')?'sems':'set'));if(view=='sems')focusNow();
+ let first;try{first=sessionStorage.getItem('view')}catch(e){}show(first||(sems.querySelector('.cc')?'sems':'set'));if(view=='sems')focusNow();window.TTAPI?.tabs?.();
 })();
 </script>
 </body></html>
