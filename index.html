@@ -495,9 +495,10 @@ function suggest(quiet){ed=null;
  tr.forEach(t=>{t.core.forEach(c=>addC(c));t.must.forEach(c=>addC(c));
   let n=t.list.filter(c=>all().includes(c)).length;
   for(const c of [...t.list].sort((a,b)=>rank(a)-rank(b))){if(n>=t.min)break;if(!all().includes(c)){addC(c);n++}}});
- if(typeof __PR=='undefined')tr.forEach(t=>{if(t.lab.length&&!t.lab.some(c=>all().includes(c)))addC(t.lab.includes(P.lab)?P.lab:t.lab[0])});
  const labs=tr.length?tr.flatMap(t=>t.lab):T.flatMap((t,k)=>trackReq(k).lab);
- if(!tr.length&&typeof __PR=='undefined'){const gap=c=>{const seen=new Set(),w=x=>{if(all().includes(x)||seen.has(x))return;seen.add(x);[...info(x).p,...info(x).c].filter(p=>S[p]||P.custom[p]).forEach(w)};w(c);return seen.size+(c.startsWith('36')?0:10)};const q=[...labs];while(q.length&&new Set(all().filter(x=>labs.includes(x))).size<2){q.sort((a,b)=>gap(a)-gap(b)||early(a)-early(b)||rank(a)-rank(b));addC(q.shift())}}if(labs.length&&!all().some(c=>labs.includes(c)||T.some(t=>t.lab.includes(c))))addC(labs.includes(P.lab)?P.lab:[...labs].sort((a,b)=>bal==2?rank(a)-rank(b):early(a)-early(b)||rank(a)-rank(b))[0]);
+ /* one lab in the whole degree, from one of my tracks */
+ if(labs.length&&!all().some(c=>labs.includes(c)||(!tr.length&&T.some(t=>t.lab.includes(c))))){const gap=c=>{const seen=new Set(),w=x=>{if(all().includes(x)||seen.has(x))return;seen.add(x);[...info(x).p,...info(x).c].filter(p=>S[p]||P.custom[p]).forEach(w)};w(c);return seen.size+(c.startsWith('36')?0:10)};
+  addC(labs.includes(P.lab)?P.lab:[...labs].sort((a,b)=>(tr.length?0:gap(a)-gap(b))||(bal==2?rank(a)-rank(b):early(a)-early(b)||rank(a)-rank(b)))[0])}
  const cores=()=>all().filter(c=>T.some(t=>t.core.includes(c)));
  for(const c of [...new Set(T.flatMap(t=>t.core))].sort((a,b)=>rank(a)-rank(b))){if(cores().length>=5)break;addC(c)}
  const mine=Object.entries(P.custom).filter(([c,u])=>u.tr!=null&&u.tr!==''&&myTracks().includes(+u.tr)&&!u.gen).map(x=>x[0]);
@@ -561,7 +562,7 @@ function reqCard(G){const g=G.filter(x=>x.n>0),n=g.length,dn=g.filter(x=>x.d>=x.
 function trackCards(got,pc,labs,pick){const list=myTracks().map(k=>{const t=trackReq(k);
   const secs=[[t.core.length>1?'קורסי ליבה חובה':'קורס ליבה חובה',t.core,t.core.length],['קורסי חובה',t.must,t.must.length],
    [`חובת בחירה — יש לבחור לפחות ${t.min} מתוך ${t.list.length} קורסים`,t.list,Math.min(t.min,t.list.length)],
-   (L=>[L.length==1?'מעבדת חובת מסלול':`דרישת מעבדה — יש לבחור אחת מתוך ${L.length} אפשרויות`,L,1,true])(typeof __PR=='undefined'?t.lab||[]:t.lab&&t.lab.length?labs:[])].filter(x=>x[1].length&&x[2]>0);
+   (L=>[L.length==1?'מעבדה — נדרשת אחת בלבד לתואר':'מעבדה אחת בלבד, מאחת משתי ההתמחויות',L,1,true])(t.lab&&t.lab.length?labs:[])].filter(x=>x[1].length&&x[2]>0);
   if(!secs.length)return '';
   const have=(l,set)=>l.filter(c=>set.has(c)).length,dn=secs.filter(x=>have(x[1],got)>=x[2]).length,pn=secs.filter(x=>have(x[1],pc)>=x[2]).length,n=secs.length;
   const badge=(c,sec)=>got.has(c)?['done','הושלם']:pc.has(c)?['plan','מתוכנן']:sec[3]&&have(sec[1],pc)?['no','חלופה — לא נבחרה']:have(sec[1],pc)>=sec[2]||sec[2]<sec[1].length?['no','לא נבחר']:['miss','חסר'];
@@ -728,10 +729,9 @@ function groupSems(){const box=$('#grp');if(box)box.checked=!!P.grp;if(!P.grp)re
  for(const col of $('#sems').querySelectorAll('.sm')){const groups={};for(const card of col.querySelectorAll(':scope>.cc')){const k=kindOf(card.dataset.c),tag=k.key[0]=='3'||k.key=='4'||k.key=='8'?'':trackTag(card.dataset.c),line=card.querySelector('.top')?.nextElementSibling;
    if(tag&&line){const m=document.createElement('span');m.className='ttag';m.textContent=tag;line.append(' ',m)}(groups[k.key]=groups[k.key]||{t:k.t,l:[]}).l.push(card)}
   for(const key of Object.keys(groups).sort((a,b)=>grpRank(a)-grpRank(b))){const g=document.createElement('div'),h=document.createElement('div');g.className='cgrp';g.dataset.g=key;h.className='gl';h.textContent=groups[key].t;g.append(h,...groups[key].l);col.append(g)}}}
-/* a lab in each chosen track; before a track is chosen, two labs of any track */
-function labGroup(got,pc,labs){const ks=myTracks(),any=T.flatMap((t,k)=>trackReq(k).lab),
-  n=ks.length||2,count=set=>ks.length?ks.filter(k=>trackReq(k).lab.some(c=>set.has(c))).length:Math.min(n,new Set(any.filter(c=>set.has(c))).size);
- return {t:'מעבדות מסלול',d:count(got),p:count(pc),n,pill:1}}
+/* one lab overall, from one of the chosen tracks (any track lab before tracks are chosen) */
+function labGroup(got,pc,labs){const ks=myTracks(),l=ks.length?ks.flatMap(k=>trackReq(k).lab):T.flatMap((t,k)=>trackReq(k).lab),count=set=>l.some(c=>set.has(c))?1:0;
+ return {t:'מעבדת מסלול',d:count(got),p:count(pc),n:1,pill:1}}
 function degreeGroups(){const rec=records(),ok=rec.filter(passed),planned=rec.filter(e=>!failed(e)||P.c.some(x=>same(x.code)==same(e.code)&&x.st=='plan'));
  const got=new Set(ok.map(e=>e.code)),pc=new Set(planned.map(e=>e.code)),cnt=(l,set)=>l.filter(c=>set.has(c)).length,bd=buckets(ok.map(e=>e.code)),bp=buckets(planned.map(e=>e.code));
  const G=[{t:'קורסי חובה',d:cnt(baseReq(),got),p:cnt(baseReq(),pc),n:baseReq().length},
@@ -761,10 +761,9 @@ function sideMine(){const have=c=>{const w=where(c);return w.done||w.planned},se
   t.core.filter(c=>!have(c)).forEach(c=>due.add(c));
   if(need.length)h+=sec('קורסי חובה','',need);
   if(more>0)h+=sec(`חובת בחירה: בחרו עוד ${more}`,'',t.list.filter(c=>known(c)&&!have(c)&&!need.includes(c)));
-  if(typeof __PR=='undefined'){const l=t.lab;if(l.length&&!l.some(have))h+=sec('מעבדת מסלול','',l.filter(known))}
   if(h)tr+=`<p class="stk">מסלול ${'אב'[i]}׳: ${T[k].name}</p>${h}`;
   [...need,...t.list,...t.lab].forEach(c=>shown.add(c))});
- if(typeof __PR!='undefined'&&labs.length&&!labs.some(have))tr+=sec('מעבדה: בחרו אחת','',labs.filter(known));
+ if(labs.length&&!labs.some(have))tr+=sec('מעבדה: בחרו אחת בלבד','',labs.filter(known));
  let rest='';const G=degreeGroups().filter(g=>g.n>0&&g.p<g.n);
  if(must.length)rest+=sec(`קורסי חובה שחסרים (${must.length})`,'',must);
  const core=G.find(g=>g.t=='קורסי ליבה'),moreCore=core?core.n-core.p-due.size:0;
@@ -784,7 +783,7 @@ function sideOther(){const ks=myTracks(),taken=new Set([...BASEC,...PROJ]);
  const of=k=>[...new Set([...T[k].core,...T[k].mand,...T[k].elec,...T[k].lab,...own(k)])];
  /* what is still an obligation of my track is listed under "my obligations", not here */
  const due=k=>{const t=trackReq(k),d=new Set([...t.core,...t.must].filter(c=>!have(c)));
-  if(t.list.filter(have).length<Math.min(t.min,t.list.length))t.list.forEach(c=>d.add(c));if(t.lab.length&&!t.lab.some(have))t.lab.forEach(c=>d.add(c));return d};
+  if(t.list.filter(have).length<Math.min(t.min,t.list.length))t.list.forEach(c=>d.add(c));if(t.lab.length&&!myTracks().flatMap(j=>trackReq(j).lab).some(have))t.lab.forEach(c=>d.add(c));return d};
  const sort=l=>l.sort((a,b)=>name(a).localeCompare(name(b),'he'));
  const body=l=>{const c=sort(l.filter(x=>allCore.has(x))),e=sort(l.filter(x=>!allCore.has(x)));return (c.length?'<p class="csum spk">ליבה</p>'+c.map(ditem).join(''):'')+(e.length?(c.length?'<p class="csum spk">בחירה</p>':'')+e.map(ditem).join(''):'')};
  const seen=new Set(),dueAll=new Set(ks.flatMap(k=>[...due(k)]));let h='';
