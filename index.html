@@ -160,7 +160,7 @@ addEventListener('resize',()=>{draw();paint()});render();
 .pmenu svg{position:static;width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.pmenu svg *{fill:none!important;stroke:currentColor!important;stroke-width:1.8!important;opacity:1!important}.pmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}.pmenu input{width:100%;box-sizing:border-box;margin:4px 0}
 .dload{font-size:12px;color:var(--mut);text-align:center;margin:2px 0 6px}.dload.heavy{color:#c98a00;font-weight:700}
 .dcmp{overflow-x:auto}.dcmp h3{margin:0 0 6px}.dcmp table{border-collapse:collapse;width:100%;font-size:13.5px}.dcmp td,.dcmp th{border-bottom:1px solid var(--line);padding:5px 8px;text-align:start}.dcmp tr.diff td{font-weight:700}.dcmp .dbtns{margin-top:8px}
-.obox h3{margin-top:0}.orow{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:8px 0}.obox ul{margin:4px 0;padding-inline-start:18px}.dtracks{margin-top:18px}.dtracks h3{margin:0}button.fill{font-weight:700}#plan .dtracks button.pk{border:0;cursor:pointer;min-height:28px;padding:2px 10px}
+.dlist{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}#plan .dlist button.on{background:var(--ink);color:var(--bg);font-weight:700}#plan .dlist button.danger{color:var(--bad,#c0392b)}.obox h3{margin-top:0}.orow{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:8px 0}.obox ul{margin:4px 0;padding-inline-start:18px}.dtracks{margin-top:18px}.dtracks h3{margin:0}button.fill{font-weight:700}#plan .dtracks button.pk{border:0;cursor:pointer;min-height:28px;padding:2px 10px}
 #sems .cc[data-c],#simbox .cc[data-c],.crow[data-c]{user-select:none;-webkit-user-select:none;touch-action:manipulation}
 </style>
 <div class="box simbar"><label class="sw">⚗ <b>סימולציית ציונים</b><input type="checkbox" role="switch" id="sim" autocomplete="off"><span></span></label><label class="sw">🌙 <b>מצב כהה</b><input type="checkbox" role="switch" id="dark" autocomplete="off"><span></span></label><button id="inst" hidden></button><div id="sync"></div><div id="simmsg"></div></div>
@@ -283,7 +283,7 @@ body.semfull #plan,#plan.noprog{display:block}
 <div class="frm"><label>מסלול א׳ <select id="p1"></select></label><label>מסלול ב׳ <select id="p2"></select></label>
 <label>מקסימום נק״ז לסמסטר <input type="number" id="pmax" min="12" max="32"></label><label>להתחיל מ־<select id="pfrom"></select></label><label id="pball">מה חשוב לי <select id="pbal"><option value="0">חובות המסלולים בלבד</option><option value="1">איזון בין מסלול לממוצע</option><option value="2">מקסימום ממוצע</option></select></label><label>מעבדה <select id="plab"><option value="">הכי מוקדמת שאפשר</option></select></label></div>
 <div class="frm"><label>נק״ז מילואים לקורסים כלליים <input type="number" id="rg" min="0" max="6" step="0.5"></label><label>נק״ז מילואים לקורסי בחירה <input type="number" id="re" min="0" max="10" step="0.5"></label><span id="rmsg"></span></div>
-<div class="frm"><button id="sug"><b>הצע לי תוכנית</b></button><button id="undo" hidden>נקה את ההצעה</button></div><div id="smsg"></div><div id="sugl"></div></details>
+<div class="frm"><button id="sug"><b>הצע לי תוכנית</b></button><button id="undo" hidden>נקה את ההצעה</button><button id="sreset">איפוס</button></div><div id="smsg"></div><div id="sugl"></div></details>
 <details open><summary>מה חסום לי</summary><div id="blocked"></div></details>
 <div id="reqbox"><div id="reqs"></div></div>
 <div id="simbox"></div>
@@ -746,12 +746,19 @@ function draftStats(list){return withList(list,()=>{const sems=[...new Set(list.
  rows.push(['סיום משוער',last===undefined?'-':`${semL(last)} · ${endDate(last)}`],['סמסטרים עם קורסים',sems.length],['העומס הגבוה ביותר',num(Math.max(0,...sems.map(load)))+' נק״ז'],['נק״ז לתואר',`${num(total(buckets(planned.map(e=>e.code)))+reserve())} / ${degTotal||'?'}`],['דרישות תואר',`${G.filter(g=>g.p>=g.n).length} מתוך ${G.length}`],['אזהרות',list.reduce((a,e)=>a+problems(e).length,0)]);
  if(HASAVG)rows.push(['סמסטרים עמוסים בקורסים קשים',sems.filter(k=>list.filter(e=>e.sem==k&&isHard(e.code)).length>=3).length]);
  return rows})}
-function compareBox(){const B=P.draftB;if(!B)return '';const cur=draft(),a=draftStats(cur),b=draftStats(B);
+let cmpN=null,delSure=false;
+const dnum=()=>P.dn||1;
+const snap=()=>({n:dnum(),l:draft().map(e=>({...e})),b:P.draft?P.draftBase:planSig()});
+function openDraft(n){const i=(P.alts||[]).findIndex(a=>a.n==n);if(i<0)return;const a=P.alts.splice(i,1)[0];P.dn=a.n;P.draft=a.l.filter(e=>e.sem>=NOW);P.draftBase=a.b;over=[];ackSig=''}
+function newDraft(){const cur=snap(),n=Math.max(cur.n,...(P.alts||[]).map(a=>a.n))+1;P.alts=[...(P.alts||[]),cur];cmpN=cur.n;P.dn=n;dMsg=`נפתחה טיוטה ${n} כהעתק של טיוטה ${cur.n}. שנו אותה (או "איפוס") בלי לפגוע בקודמת.`;draw2()}
+function draftBar(){const all=[...(P.alts||[]).map(a=>a.n),dnum()].sort((a,b)=>a-b);
+ return `<div class="dlist">${all.map(n=>`<button data-bopen="${n}" class="${n==dnum()?'on':''}">טיוטה ${n}</button>`).join('')}<button data-bsave>+ טיוטה חדשה</button>${all.length>1?`<button data-bkill class="danger">${delSure?'בטוח? לחצו שוב':'🗑 מחק טיוטה '+dnum()}</button>`:''}</div>`}
+function compareBox(){const L=[...(P.alts||[])].sort((a,b)=>a.n-b.n);if(!L.length)return '';const o=L.find(a=>a.n==cmpN)||L[0],B=o.l,cur=draft(),a=draftStats(cur),b=draftStats(B),me='טיוטה '+dnum(),it='טיוטה '+o.n;
  const at=(l,c)=>l.filter(e=>e.code==c).map(e=>semL(e.sem)).join(', '),diff=[...new Set([...cur,...B].map(e=>e.code))].filter(c=>at(cur,c)!=at(B,c));
- return `<div class="box dcmp"><h3>השוואת טיוטות</h3><table><tr><th></th><th>הנוכחית</th><th>השמורה</th></tr>${a.map((r,i)=>`<tr class="${String(r[1])!=String(b[i][1])?'diff':''}"><td>${r[0]}</td><td>${r[1]}</td><td>${b[i][1]}</td></tr>`).join('')}</table>
- ${diff.length?`<details><summary>${diff.length==1?'קורס אחד משובץ אחרת':diff.length+' קורסים משובצים אחרת'}</summary><table><tr><th>קורס</th><th>הנוכחית</th><th>השמורה</th></tr>${diff.map(c=>`<tr><td>${name(c)}</td><td>${at(cur,c)||'לא משובץ'}</td><td>${at(B,c)||'לא משובץ'}</td></tr>`).join('')}</table></details>`:'<p class="csum">שתי הטיוטות זהות. שנו משהו בנוכחית כדי להשוות.</p>'}
- <div class="dbtns"><button data-bswap>עבור לטיוטה השמורה</button><button data-bdel>מחק את השמורה</button></div></div>`}
-function simDraw(){if(!simEl)return;if(P.draft&&sigOf(P.draft)==planSig()){delete P.draft;delete P.draftBase}
+ return `<div class="box dcmp"><h3>השוואת טיוטות</h3>${L.length>1?`<label>להשוות ל <select id="cmpsel">${L.map(x=>`<option value="${x.n}" ${x.n==o.n?'selected':''}>טיוטה ${x.n}</option>`).join('')}</select></label>`:''}<table><tr><th></th><th>${me}</th><th>${it}</th></tr>${a.map((r,i)=>`<tr class="${String(r[1])!=String(b[i][1])?'diff':''}"><td>${r[0]}</td><td>${r[1]}</td><td>${b[i][1]}</td></tr>`).join('')}</table>
+ ${diff.length?`<details><summary>${diff.length==1?'קורס אחד משובץ אחרת':diff.length+' קורסים משובצים אחרת'}</summary><table><tr><th>קורס</th><th>${me}</th><th>${it}</th></tr>${diff.map(c=>`<tr><td>${name(c)}</td><td>${at(cur,c)||'לא משובץ'}</td><td>${at(B,c)||'לא משובץ'}</td></tr>`).join('')}</table></details>`:'<p class="csum">שתי הטיוטות זהות. שנו משהו באחת מהן כדי להשוות.</p>'}
+ <div class="dbtns"><button data-bswap="${o.n}">עבור ל${it}</button><button data-bdel="${o.n}">מחק את ${it}</button></div></div>`}
+function simDraw(){if(!simEl)return;if(P.draftB){P.alts=[...(P.alts||[]),{n:dnum()+1,l:P.draftB,b:planSig()}];delete P.draftB}if(P.draft&&sigOf(P.draft)==planSig()){delete P.draft;delete P.draftBase}
  const changed=!!P.draft,stale=changed&&P.draftBase!=planSig(),sc=simEl.querySelector('#simb')?.scrollLeft,ss=simEl.querySelector('#simside')?.scrollTop;
  const done=records().filter(passed),doneCr=num(done.reduce((a,e)=>a+info(e.code).cr,0));
  simEl.innerHTML=inDraft(()=>{const sems=simSems();let warns=0;
@@ -763,10 +770,10 @@ function simDraw(){if(!simEl)return;if(P.draft&&sigOf(P.draft)==planSig()){delet
   const G=degreeGroups().filter(g=>g.n>0),unmet=G.filter(g=>g.p<g.n),planned=records().filter(e=>!failed(e)||P.c.some(x=>x.code==e.code&&x.st=='plan'));
   const cr=num(total(buckets(planned.map(e=>e.code)))+reserve()),byS={};done.forEach(e=>(byS[e.sem]=byS[e.sem]||[]).push(name(e.code)));
   return `<div class="box dhead"><div><h2>סימולציית תכנון</h2><p class="csum">משחקים כאן עם הסמסטרים הבאים. התוכנית עצמה משתנה רק אחרי אישור.</p></div>
-  <div class="dbtns"><button id="dok" class="go" ${changed?'':'disabled'}>✓ אישור תכנון${changed&&warns?` (${warns} אזהרות)`:''}</button><button data-dfill class="fill">✨ השלם את שאר הקורסים</button><button data-dauto class="fill">⚡ בנה הכל אוטומטית</button><button id="dundo" ${changed?'':'disabled'}>ביטול שינויים</button><button data-bsave>${P.draftB?'שמור מחדש להשוואה':'שמור טיוטה להשוואה'}</button></div>
+  <div class="dbtns"><button id="dok" class="go" ${changed?'':'disabled'}>✓ אישור תכנון${changed&&warns?` (${warns} אזהרות)`:''}</button><button data-dfill class="fill">✨ השלם את שאר הקורסים</button><button data-dauto class="fill">⚡ בנה הכל אוטומטית</button><button id="dundo" ${changed?'':'disabled'}>ביטול שינויים</button></div>
   <div class="dsum"><span class="${degTotal&&cr>=degTotal?'yes':'no'}">${cr} / ${degTotal||'?'} נק״ז</span><span class="${unmet.length?'no':'yes'}">${G.length-unmet.length} מתוך ${G.length} דרישות תואר</span><span class="${warns?'no':'yes'}">${warns?warns+' אזהרות בסמסטרים':'כל הסמסטרים תקינים'}</span></div>
   ${unmet.length?`<p class="csum">עדיין חסר: ${unmet.map(g=>g.t).join(', ')}</p>`:''}${stale?'<p class="warn">התוכנית בלשונית הסמסטרים השתנתה מאז שהתחלת. אישור יחליף אותה בטיוטה הזו.</p>':''}${dMsg?`<p class="ok2">${dMsg}</p>`:''}</div>
-  ${ackBox()}${overBox()}${compareBox()}
+  ${draftBar()}${ackBox()}${overBox()}${compareBox()}
   <details class="ddone"><summary>כבר השלמתי: ${done.length} קורסים, ${doneCr} נק״ז (לא צריך לתכנן אותם)</summary>${Object.keys(byS).sort((a,b)=>a-b).map(s=>`<p><b>${semL(+s)}:</b> ${byS[s].join(', ')}</p>`).join('')}</details>
   <div class="dwrap"><aside id="simside"><div class="dtabs"><button data-dt="mine" class="${dTab=='mine'?'on':''}">החובות שלי</button><button data-dt="other" class="${dTab=='other'?'on':''}">בחירה וליבה נוספים</button></div>${dTab=='mine'?sideMine():sideOther()}</aside>
   <div class="dmain"><div id="simb">${cols}<button id="dsemadd">+ סמסטר</button></div><p class="csum">גוררים קורסים בין סמסטרים, או מהרשימה לסמסטר. גרירה חזרה לרשימה מסירה. בטלפון: לחיצה ארוכה, או כפתור +.</p></div></div>
@@ -833,9 +840,12 @@ function simDrop(card,to){const c=card.dataset.c;if(to.id=='simside'){if(card.da
 function suggToDraft(){const L=(P.sugg||[]).filter(g=>g.sem>=NOW);P.sugg=[];if(!L.length)return false;const codes=new Set(L.map(g=>g.code));
  P.draft=[...P.c.filter(editable).filter(e=>!codes.has(e.code)).map(e=>({...e})),...L.map(g=>({code:g.code,sem:g.sem,grade:null,st:'plan',ap:!!g.ap}))];P.draftBase=planSig();dMsg='ההצעה נמצאת בסימולציה. שנו מה שרוצים, ואז לחצו ״אישור תכנון״.';draw2();return true}
 simEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
- if('bsave' in d){P.draftB=draft().map(e=>({...e}));dMsg='הטיוטה נשמרה להשוואה. עכשיו אפשר לשנות את הנוכחית.';draw2()}
- else if('bdel' in d){delete P.draftB;draw2()}
- else if('bswap' in d){const cur=draft().map(e=>({...e}));P.draftBase=P.draft?P.draftBase:planSig();P.draft=P.draftB.map(e=>({...e}));P.draftB=cur;dMsg='עברתם לטיוטה השמורה. התוכנית משתנה רק אחרי אישור.';draw2()}
+ if(!('bkill' in d))delSure=false;
+ if('bsave' in d)newDraft();
+ else if('bopen' in d){if(+d.bopen!=dnum()){const cur=snap();openDraft(+d.bopen);P.alts.push(cur);cmpN=cur.n;dMsg=''}draw2()}
+ else if('bkill' in d){if(!delSure){delSure=true;return simDraw()}delSure=false;const gone=dnum(),next=Math.max(...P.alts.map(a=>a.n));openDraft(next);dMsg=`טיוטה ${gone} נמחקה.`;draw2()}
+ else if('bdel' in d){P.alts=P.alts.filter(a=>a.n!=+d.bdel);draw2()}
+ else if('bswap' in d){const cur=snap();openDraft(+d.bswap);P.alts.push(cur);cmpN=cur.n;dMsg=`עברתם לטיוטה ${dnum()}. התוכנית משתנה רק אחרי אישור.`;draw2()}
  else if('dfill' in d)fillDraft();else if('dauto' in d)fillDraft(true);else if('over' in d)takeOver(+d.over);else if('drm' in d){const l=draftEdit();for(let i=l.length-1;i>=0;i--)if(l[i].code==d.drm)l.splice(i,1);dMsg=`${name(d.drm)} הוסר מהטיוטה`;draw2()}
  else if('dt' in d){dTab=d.dt;simDraw()}else if('dadd' in d)addToDraft(d.dadd);else if('dgen' in d)addToDraft(newGen());
  else if('ddel' in d){draftEdit().splice(+d.ddel,1);dMsg='';draw2()}
@@ -845,6 +855,7 @@ simEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retu
   if(t.id=='dok'&&P.draft.some(e=>e.sem>=NOW&&loadOf(e.sem)>P.max)){ackSig=sigOf(P.draft);draw2();simEl.querySelector('.ack').scrollIntoView({block:'center'});return}
   ackSig='';over=[];P.c=[...P.c.filter(x=>!editable(x)),...P.draft];delete P.draft;delete P.draftBase;P.sugg=[];ed=null;dMsg='התוכנית אושרה ומופיעה עכשיו בלשונית הסמסטרים.';draw2()}});
 simEl.addEventListener('toggle',e=>{const k=e.target.dataset.k;if(k)e.target.open?shut.delete(k):shut.add(k)},true);
+simEl.addEventListener('change',e=>{if(e.target.id=='cmpsel'){cmpN=+e.target.value;simDraw()}});
 simEl.addEventListener('change',e=>{if(e.target.id=='ackc')simEl.querySelector('#ackok').disabled=!e.target.checked});
 simEl.addEventListener('change',e=>{if(e.target.dataset.dap!==undefined){draftEdit()[+e.target.dataset.dap].ap=e.target.checked;draw2()}});
 simEl.addEventListener('input',e=>{if(e.target.id!='dq')return;dq=e.target.value.trim();const at=e.target.selectionStart;simDraw();const q=simEl.querySelector('#dq');q.focus();q.setSelectionRange(at,at)});
@@ -864,7 +875,7 @@ function draw2(){calcNow();save();
   return `<div class="sm" data-s="${s}"><h3><span class="sn">${semNo(s,shown)}${s==NOW?' (נוכחי)':''}</span><button class="kebab" data-smenu="${s}" aria-label="אפשרויות סמסטר">⋮</button><span class="sy">${SEMN(s).replace(' קיץ','')}</span><small>${cr} נק״ז${av.w?' · ממוצע '+av.a.toFixed(1):av2.w?' · צפוי '+av2.a.toFixed(1):''}</small></h3>`+es.map(([e,i])=>{const pr=problems(e),co=info(e.code);
    return `<div class="cc ${superseded(e)?'old':passed(e)?'ok':failed(e)?'fail':''}" data-i="${i}" data-c="${e.code}"><div class="top"><span>${name(e.code)}</span><button class="ck" data-cmenu aria-label="אפשרויות קורס">⋮</button></div><div><span dir="ltr">${code2(e.code)}</span> · ${co.cr} נק״ז</div>
    <div class="ctl"><button data-ged>${gradeText(e)} ✎</button></div>${ed&&ed.i==i?editor(e):''}
-   ${superseded(e)?'<div>הוחלף בציון מאוחר יותר, לא נספר</div>':!rec.includes(e)?'<div class="warn">קורס חוזר, בתואר הנק״ז נספרים פעם אחת</div>':failed(e)?'<div class="warn">נכשל</div>':''}${pr.map(p=>`<div class="${p==NOFFER?'soft':'warn'}">⚠ ${p}</div>`).join('')}${pr.some(p=>p!=NOFFER)||e.ap?`<label><input type="checkbox" data-ap ${e.ap?'checked':''}> הקדם תקין (יש לי אישור)</label>`:''}</div>`}).join('')+(P.sugg||[]).map((g,i)=>g.sem==s&&g.show&&!inPlan(g)?`<div class="cc pend" data-c="${g.code}"><div class="top"><span>${name(g.code)}</span></div><div><span dir="ltr">${code2(g.code)}</span> · ${info(g.code).cr} נק״ז · הצעה, ממתין לאישור</div><div class="ctl"><button class="okb" data-pok="${i}">אשר ✓</button><button data-pno="${i}">✕ לא</button></div></div>`:'').join('')+'</div>'}).join('');
+   ${superseded(e)?'<div>הוחלף בציון מאוחר יותר, לא נספר</div>':!rec.includes(e)?'<div class="warn">קורס חוזר, בתואר הנק״ז נספרים פעם אחת</div>':failed(e)?'<div class="warn">נכשל</div>':''}${pr.map(p=>`<div class="${p==NOFFER?'soft':'warn'}">⚠ ${p}</div>`).join('')}</div>`}).join('')+(P.sugg||[]).map((g,i)=>g.sem==s&&g.show&&!inPlan(g)?`<div class="cc pend" data-c="${g.code}"><div class="top"><span>${name(g.code)}</span></div><div><span dir="ltr">${code2(g.code)}</span> · ${info(g.code).cr} נק״ז · הצעה, ממתין לאישור</div><div class="ctl"><button class="okb" data-pok="${i}">אשר ✓</button><button data-pno="${i}">✕ לא</button></div></div>`:'').join('')+'</div>'}).join('');
  /* blocked */
  let h='';
  for(const e of rec.filter(failed)){const [d]=forward(e.code),k=Object.keys(d),co=Object.keys(S).filter(c=>S[c].c.includes(e.code));
@@ -940,7 +951,7 @@ function courseItems(x){const done=x.st!='plan',i=()=>P.c.indexOf(x),upd=fn=>()=
  const offer=v=>upd(()=>{const m={...P.offer?.[x.sem]};if(v)m[x.code]=true;else delete m[x.code];P.offer={...P.offer,[x.sem]:m}}),forced=P.offer?.[x.sem]?.[x.code]===true;
  const fix=done||x.code.startsWith('GEN')?[]:!offered(x.code,x.sem)?[{t:'הקורס כן נפתח בסמסטר הזה',ic:'sun',key:'offer',warn:1,fn:offer(true)}]:forced?[{t:'ביטול: ״נפתח בסמסטר הזה״',ic:'x',key:'unoffer',warn:1,fn:offer(false)}]:[];
  const pre=done?[]:x.ap?[{t:'ביטול: ״הקדם תקין״',ic:'x',key:'unpre',warn:1,fn:upd(()=>{x.ap=false})}]:problems(x).some(p=>p!=NOFFER)?[{t:'הקדם תקין (יש לי אישור)',ic:'check',key:'pre',warn:1,fn:upd(()=>{x.ap=true})}]:[];
- return [...fix,...pre,done?{t:'ביטול הסימון',ic:'check',key:'undone',fn:upd(()=>{x.st='plan';x.grade=null;ed=null})}:{t:'סימון כהושלם',ic:'check',key:'done',fn:upd(()=>{x.st='done';ed=null})},
+ return [...pre,...fix,done?{t:'ביטול הסימון',ic:'check',key:'undone',fn:upd(()=>{x.st='plan';x.grade=null;ed=null})}:{t:'סימון כהושלם',ic:'check',key:'done',fn:upd(()=>{x.st='done';ed=null})},
   {t:'עדכון ציון',ic:'edit',key:'grade',fn:()=>{ed={i:i(),type:x.st=='bin'||x.st=='binf'?'bin':'num'};draw2();$(`.cc[data-i="${ed.i}"] [data-gv]`)?.focus()}},
   {t:'סימון כנכשל',ic:'x',key:'fail',fn:upd(()=>{x.st='binf';x.grade=null;ed=null})},
   {t:'העברה לסמסטר',ic:'move',key:'move',sub:()=>vis().filter(k=>k!=x.sem).map(k=>({t:semNo(k)+' · '+SEMN(k),ic:k%1?'sun':'move',key:'to'+k,fn:upd(()=>{x.sem=k;ed=null})}))},
@@ -1001,6 +1012,8 @@ $('#o_mark').onclick=()=>{const s=$('#o_sem').value,found=[...new Set(($('#o_tex
  $('#o_msg').innerHTML=`<span class="ok2">סומנו ${known.length} קורסים.</span>`+(unk.length?` <span class="warn">לא מוכרים (אפשר להוסיף ב״קורס חדש״): ${unk.map(fmt).join(', ')}</span>`:'');$('#o_text').value='';draw2()};
 $('#o_reset').onclick=()=>{delete P.offer[$('#o_sem').value];$('#o_msg').textContent='';draw2()};
 $('#sug').onclick=()=>{if(reserve()>10)return $('#smsg').innerHTML='<span class="warn">נק״ז המילואים מעל 10</span>';wizStart()};
+/* empties the draft from the next semester on; the courses of the current semester stay, and the plan changes only on approval */
+$('#sreset').onclick=()=>{const d=draftEdit();for(let i=d.length-1;i>=0;i--)if(d[i].sem>NOW)d.splice(i,1);P.sugg=[];over=[];ackSig='';$('#smsg').innerHTML='';dMsg='הטיוטה אופסה מהסמסטר הבא. התוכנית עצמה לא השתנתה; "ביטול שינויים" מחזיר אותה.';draw2();simEl.scrollIntoView({block:'start'})};
 $('#undo').onclick=()=>{P.sugg=[];$('#smsg').innerHTML='';draw2()};
 $('#sugl').onclick=e=>{const t=e.target.closest('button');if(!t)return;const q=t.dataset;
  if('g' in q){const g=P.sugg[+q.g];g.show=!g.show}else if('gall' in q)P.sugg.forEach(g=>{if(!inPlan(g))g.show=true});else if('gok' in q)P.sugg.forEach(accept);else return;draw2()};
