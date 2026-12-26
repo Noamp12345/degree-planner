@@ -161,6 +161,7 @@ addEventListener('resize',()=>{draw();paint()});render();
 .dload{font-size:12px;color:var(--mut);text-align:center;margin:2px 0 6px}.dload.heavy{color:#c98a00;font-weight:700}
 .dcmp{overflow-x:auto}.dcmp h3{margin:0 0 6px}.dcmp table{border-collapse:collapse;width:100%;font-size:13.5px}.dcmp td,.dcmp th{border-bottom:1px solid var(--line);padding:5px 8px;text-align:start}.dcmp tr.diff td{font-weight:700}.dcmp .dbtns{margin-top:8px}
 .obox h3{margin-top:0}.orow{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:8px 0}.obox ul{margin:4px 0;padding-inline-start:18px}.dtracks{margin-top:18px}.dtracks h3{margin:0}button.fill{font-weight:700}#plan .dtracks button.pk{border:0;cursor:pointer;min-height:28px;padding:2px 10px}
+#sems .cc[data-c],#simbox .cc[data-c],.crow[data-c]{user-select:none;-webkit-user-select:none;touch-action:manipulation}
 </style>
 <div class="box simbar"><label class="sw">⚗ <b>סימולציית ציונים</b><input type="checkbox" role="switch" id="sim" autocomplete="off"><span></span></label><label class="sw">🌙 <b>מצב כהה</b><input type="checkbox" role="switch" id="dark" autocomplete="off"><span></span></label><button id="inst" hidden></button><div id="sync"></div><div id="simmsg"></div></div>
 <style>
@@ -412,7 +413,10 @@ const exempt=()=>bguOn()&&!!P.exEng;
 const ENGC=['15315051','36113321','37110351'];
 const isEng=c=>P.engm?.[c]??(ENGC.includes(c)||!!P.custom[c]?.eng);
 const engCount=l=>new Set(l.filter(c=>!(c=='15315051'&&exempt())&&isEng(c))).size;
-const baseReq=()=>exempt()?BASEC.filter(c=>c!='15315051'):BASEC;
+/* the student may say what kind of course this is; the choice wins over the yearbook tables */
+const typeOf=c=>(P.types&&P.types[c])||'';
+const keepAs=(c,...ok)=>!typeOf(c)||ok.includes(typeOf(c));
+const baseReq=()=>[...new Set([...(exempt()?BASEC.filter(c=>c!='15315051'):BASEC).filter(c=>keepAs(c,'mand')),...Object.keys(P.types||{}).filter(c=>typeOf(c)=='mand')])];
 const info=code=>{const b=S[code]||{n:code,p:[],c:[],s:''},u=P.custom[code]||{};
  return {n:u.n||b.n,p:(u.p&&u.p.length?u.p:b.p).filter(x=>!(x=='15315051'&&exempt())),c:b.c,s:u.s||b.s,cr:code.startsWith('GEN')?2:u.cr??CR[code]??3,year:u.year||0,eng:!!u.eng,gen:!!u.gen||code.startsWith('GEN'),u:b.u}};
 const name=c=>c.startsWith('GEN')?(P.custom[c]&&P.custom[c].n)||'קורס כללי':info(c).n;
@@ -452,17 +456,18 @@ function records(){const m={};bySem(P.c).forEach(e=>{const k=same(e.code),o=m[k]
 function gradeAvg(filter){const m={};bySem(P.c).forEach(e=>{if((e.st!='plan'||e.grade!=null)&&filter(e))m[e.code]=e});let s=0,w=0;const codes=[];for(const e of Object.values(m)){if(e.grade==null||e.st=='bin'||e.st=='binf')continue;const cr=info(e.code).cr;s+=e.grade*cr;w+=cr;codes.push(e.code)}return{a:w?s/w:0,w,s,codes}}
 /* credit buckets; list = codes counted */
 function buckets(codes){const t=[T[P.p1],T[P.p2]],u=[...new Set(codes)];
- const isCore=c=>T.some(x=>x.core.includes(c));
+ const isCore=c=>typeOf(c)?typeOf(c)=='core':T.some(x=>x.core.includes(c));
  const cores=u.filter(isCore).sort((a,b)=>t.some(x=>x.core.includes(b))-t.some(x=>x.core.includes(a)));
  const b={mand:0,core:0,elec:0,proj:0,gen:0,eng:0,cores:cores.slice(0,5)};
- for(const c of u){const i=info(c),cr=i.cr;if(false)b.eng+=cr;else if(BASEC.includes(c))b.mand+=cr;else if(PROJ.includes(c))b.proj+=cr;else if(i.gen)b.gen+=cr;else if(b.cores.includes(c))b.core+=cr;else b.elec+=cr}
+ for(const c of u){const i=info(c),cr=i.cr,ty=typeOf(c);if(ty){b[ty=='mand'||ty=='proj'||ty=='gen'?ty:ty=='core'&&b.cores.includes(c)?'core':'elec']+=cr;continue}if(false)b.eng+=cr;else if(BASEC.includes(c))b.mand+=cr;else if(PROJ.includes(c))b.proj+=cr;else if(i.gen)b.gen+=cr;else if(b.cores.includes(c))b.core+=cr;else b.elec+=cr}
  return b}
 const total=(b)=>b.mand+b.eng+b.core+b.elec+b.proj+b.gen;
 const reserve=()=>P.rg+P.re;
 /* track rules from the 2026/27 yearbook */
 const RULE=__PR.RULE;
 const ALLMAND={};
-function trackReq(k){const t=T[k],r=RULE[k];const list=r.list.split(' ').filter(Boolean);return{core:t.core,must:ALLMAND[k]||[],min:r.min,list,lab:t.lab}}
+function trackReq(k){const t=T[k],r=RULE[k];const list=r.list.split(' ').filter(Boolean),mine=ty=>Object.keys(P.types||{}).filter(c=>typeOf(c)==ty);
+ return{core:t.core.filter(c=>keepAs(c,'core')),must:[...new Set([...(ALLMAND[k]||[]).filter(c=>keepAs(c,'t'+k)),...mine('t'+k)])],min:r.min,list:list.filter(c=>keepAs(c,'elec','core')),lab:[...new Set([...(t.lab||[]).filter(c=>keepAs(c,'lab')),...mine('lab')])]}}
 /* suggestion */
 function suggest(quiet){ed=null;
  const start=P.from,fixed=P.c.filter(e=>e.sem<start||e.st!='plan'||e.sem%1),have=new Set(fixed.map(e=>e.code).filter(c=>okBy(fixed.filter(x=>x.code==c))));
@@ -607,6 +612,9 @@ function detailView(c){const w=where(c),i=info(c),e=w.e,sems=vis(),ok=!reqsOf(c)
  const av=AVG[c],avh=!HASAVG?'':`<h3>ממוצע עבר</h3>`+(av?`<div class="avbig"><b>${av[0].toFixed(1)}</b> <span>ממוצע הקורס במחלקה, לפי ${av[1]==1?'סמסטר אחד':av[1]+' סמסטרים'}</span></div><div class="avl">${(av[2]||[]).map((v,k)=>v?`<span><small dir="ltr">${TERMN[k]}</small><b>${v.toFixed(1)}</b></span>`:'').join('')}</div>`:'<p class="csum">אין נתון על הקורס בקובץ הממוצעים.</p>');
  const opts=v=>sems.map(k=>`<option value="${k}" ${k==v?'selected':''}>${semL(k)} · ${SEMN(k)}</option>`).join('');
  let h=`<div class="crow1"><span class="bdg ${chip[0]}">${chip[1]}</span>${e&&!w.done?'<button class="primary" data-cdone>סימון כהושלם</button>':e&&e.st=='done'&&e.grade==null?'<button data-cundo>ביטול הסימון</button>':''}</div>`;
+ if(!c.startsWith('GEN')){const gn=typeof __PR!='undefined',ks=gn&&!__PR.tracks?[]:[...new Set([P.p1,P.p2])],auto=BASEC.includes(c)?'קורס חובה':PROJ.includes(c)?'פרויקט':i.gen?'קורס כללי':T.some(t=>t.core.includes(c))?'ליבה':ks.some(k=>(ALLMAND[k]||[]).includes(c))?'חובת מסלול':T.some(t=>t.lab.includes(c))?'מעבדה':'בחירה';
+  const types=[['',`לפי השנתון (${auto})`],['mand','קורס חובה'],['core','ליבה'],...ks.map(k=>['t'+k,'חובת מסלול: '+T[k].name]),['elec','בחירה'],['lab','מעבדה'],['proj','פרויקט'],['gen','כללי']].filter(x=>!gn||!['core','lab','proj'].includes(x[0]));
+  h+=`<label class="crow1">סוג הקורס <select id="cdtype">${types.map(([v,t])=>`<option value="${v}" ${typeOf(c)==v?'selected':''}>${t}</option>`).join('')}</select></label>`}
  if(bguOn()&&!c.startsWith('GEN')&&c!='15315051')h+=`<label class="crow1"><input type="checkbox" data-ceng ${isEng(c)?'checked':''}> הקורס ניתן באנגלית</label>`;
  if(e)h+=`<div class="gbox"><span>ציון: <b>${e.st=='bin'?'עבר (בינארי)':e.st=='binf'?'לא עבר (בינארי)':e.grade!=null?(e.st=='plan'?'צפוי ':'')+e.grade:'ללא ציון'}</b></span><span><input type="number" id="cdg" min="0" max="100" placeholder="ציון" value="${e.grade??''}"><button data-cg>שמירה</button><button data-cbin>עבר בינארי</button>${e.st!='plan'||e.grade!=null?'<button data-cclr>ללא ציון</button>':''}</span></div>
   <button class="danger" data-crm>🗑 ${cdSure?'בטוח? לחצו שוב':'הסר מהתוכנית'}</button><h3>העברה לסמסטר</h3><select id="cdmove">${opts(e.sem)}</select>`;
@@ -637,11 +645,16 @@ cdBox.addEventListener('click',ev=>{if(ev.target==cdBox)return cdClose();const t
  else if('crm' in d){if(!cdSure){cdSure=true;return cdRender()}P.c.splice(P.c.indexOf(e),1);cdSure=false}
  else return;
  ed=null;draw2()});
+cdBox.addEventListener('change',ev=>{if(ev.target.id!='cdtype')return;const t={...P.types};ev.target.value?t[cdCur]=ev.target.value:delete t[cdCur];P.types=t;draw2()});
 cdBox.addEventListener('change',ev=>{if(ev.target.id!='cdmove')return;const e=where(cdCur).e;e.sem=+ev.target.value;draw2()});
 addEventListener('keydown',e=>{if(e.key=='Escape'&&cdCur)cdClose()});
 addEventListener('resize',()=>{if(cdCur)drawEdges()});
-document.addEventListener('click',ev=>{const el=ev.target.closest('#sems .cc[data-c],.crow[data-c],#info [data-cd]');if(!el||Date.now()-dragged<500)return;
- if(!el.dataset.cd&&ev.target.closest('button,input,select,label,a,.pop'))return;cdTab='path';cdBack=[];cdCur=null;cdOpen(el.dataset.cd||el.dataset.c)});
+/* a course card opens its details on a double click or double tap; links inside the map panel on one */
+let cdTap={t:0};
+document.addEventListener('click',ev=>{const el=ev.target.closest('#sems .cc[data-c],#simbox .cc[data-c],.crow[data-c],#info [data-cd]');if(!el||Date.now()-dragged<500)return;
+ if(!el.dataset.cd){if(ev.target.closest('button,input,select,label,a,.pop'))return;const c=el.dataset.c,now=Date.now();
+  if(cdTap.c!=c||now-cdTap.t>500){cdTap={c,t:now};return}cdTap={t:0}}
+ cdTab='path';cdBack=[];cdCur=null;cdOpen(el.dataset.cd||el.dataset.c)});
 /* a few questions before the suggestion */
 const wizBox=document.createElement('div');wizBox.id='wiz';wizBox.hidden=true;document.body.append(wizBox);
 let wz=null;
@@ -685,7 +698,7 @@ wizBox.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)ret
 addEventListener('keydown',e=>{if(e.key=='Escape'&&wz)wizClose()});
 function degreeGroups(){const rec=records(),ok=rec.filter(passed),planned=rec.filter(e=>!failed(e)||P.c.some(x=>same(x.code)==same(e.code)&&x.st=='plan'));
  const got=new Set(ok.map(e=>e.code)),pc=new Set(planned.map(e=>e.code)),cnt=(l,set)=>l.filter(c=>set.has(c)).length,bd=buckets(ok.map(e=>e.code)),bp=buckets(planned.map(e=>e.code));
- const G=[{t:'קורסי חובה',d:cnt(BASEC,got),p:cnt(BASEC,pc),n:BASEC.length},
+ const G=[{t:'קורסי חובה',d:cnt(baseReq(),got),p:cnt(baseReq(),pc),n:baseReq().length},
   {t:'קורסי בחירה',d:bd.core+bd.elec+P.re,p:bp.core+bp.elec+P.re,n:__PR.REQ.elec,u:'נק״ז'},
   {t:'קורסים כלליים',d:bd.gen+P.rg,p:bp.gen+P.rg,n:__PR.REQ.gen,u:'נק״ז'}];
  if(bguOn()){const has=c=>S[c]||P.custom[c],E=l=>engCount(l.map(e=>e.code)),b=l=>l.has('15315051')?2:0;
@@ -706,7 +719,7 @@ const semTxt=c=>({A:'סמסטר א׳',B:'סמסטר ב׳',AB:'א׳ וב׳'})[inf
 function ditem(c){return `<div class="ditem" data-c="${c}"><span>${name(c)}<small>${info(c).cr} נק״ז</small></span><button data-dadd="${c}" title="הוסף לסמסטר המתאים הראשון">+</button></div>`}
 function sideMine(){const have=c=>{const w=where(c);return w.done||w.planned},sec=(t,note,l)=>`<h4>${t}</h4>${note?`<p class="csum">${note}</p>`:''}${l.map(ditem).join('')}`;
  let h='';const must=[...new Set([...baseReq(),...PROJ])].filter(c=>known(c)&&!have(c));if(must.length)h+=sec(`קורסי חובה שחסרים (${must.length})`,'',must);
- const ks=[...new Set([P.p1,P.p2])],labs=[...new Set(ks.flatMap(k=>T[k].lab||[]))];
+ const ks=[...new Set([P.p1,P.p2])],labs=[...new Set(ks.flatMap(k=>trackReq(k).lab))];
  for(const k of ks){const t=trackReq(k),need=[...new Set([...t.core,...t.must])].filter(c=>known(c)&&!have(c)&&!must.includes(c)),more=Math.min(t.min,t.list.length)-t.list.filter(have).length;
   if(need.length)h+=sec(`${T[k].name}: חובות מסלול`,'',need);
   if(more>0)h+=sec(`${T[k].name}: בחרו עוד ${more}`,'',t.list.filter(c=>known(c)&&!have(c)&&!need.includes(c)))}
@@ -757,7 +770,7 @@ function simDraw(){if(!simEl)return;if(P.draft&&sigOf(P.draft)==planSig()){delet
   <details class="ddone"><summary>כבר השלמתי: ${done.length} קורסים, ${doneCr} נק״ז (לא צריך לתכנן אותם)</summary>${Object.keys(byS).sort((a,b)=>a-b).map(s=>`<p><b>${semL(+s)}:</b> ${byS[s].join(', ')}</p>`).join('')}</details>
   <div class="dwrap"><aside id="simside"><div class="dtabs"><button data-dt="mine" class="${dTab=='mine'?'on':''}">החובות שלי</button><button data-dt="other" class="${dTab=='other'?'on':''}">בחירה וליבה נוספים</button></div>${dTab=='mine'?sideMine():sideOther()}</aside>
   <div class="dmain"><div id="simb">${cols}<button id="dsemadd">+ סמסטר</button></div><p class="csum">גוררים קורסים בין סמסטרים, או מהרשימה לסמסטר. גרירה חזרה לרשימה מסירה. בטלפון: לחיצה ארוכה, או כפתור +.</p></div></div>
-  <div class="dtracks"><h3>חובות המסלולים שלי (בחירה ידנית, לא חובה)</h3><p class="csum">אפשר לתת לסימולטור לעשות הכל ב"בנה הכל אוטומטית". ואם רוצים לבחור לבד: "+" מוסיף קורס לטיוטה, "✕" מסיר, ואז "השלם את שאר הקורסים".</p>${(()=>{const rec=records(),got=new Set(rec.filter(passed).map(e=>e.code)),pc=new Set(rec.filter(e=>!failed(e)||P.c.some(x=>x.code==e.code&&x.st=='plan')).map(e=>e.code));return trackCards(got,pc,[...new Set([P.p1,P.p2].flatMap(k=>T[k].lab||[]))],true)})()}</div>`});
+  <div class="dtracks"><h3>חובות המסלולים שלי (בחירה ידנית, לא חובה)</h3><p class="csum">אפשר לתת לסימולטור לעשות הכל ב"בנה הכל אוטומטית". ואם רוצים לבחור לבד: "+" מוסיף קורס לטיוטה, "✕" מסיר, ואז "השלם את שאר הקורסים".</p>${(()=>{const rec=records(),got=new Set(rec.filter(passed).map(e=>e.code)),pc=new Set(rec.filter(e=>!failed(e)||P.c.some(x=>x.code==e.code&&x.st=='plan')).map(e=>e.code));return trackCards(got,pc,[...new Set([P.p1,P.p2].flatMap(k=>trackReq(k).lab))],true)})()}</div>`});
  const b=simEl.querySelector('#simb'),side=simEl.querySelector('#simside');if(sc!==undefined)b.scrollLeft=sc;if(ss!==undefined)side.scrollTop=ss}
 /* going over the per-semester credit limit is only offered, with the reason, and needs an explicit yes */
 const EXTRA=4;let over=[],overSig='',ackSig='';
@@ -865,7 +878,7 @@ function draw2(){calcNow();save();
  /* requirements */
  const bd=buckets(ok.map(e=>e.code)),bp=buckets(planned.map(e=>e.code));
  const pc=new Set(planned.map(e=>e.code)),cnt=(l,set)=>l.filter(c=>set.has(c)).length;
- const labs=[...new Set([P.p1,P.p2].flatMap(k=>T[k].lab))];
+ const labs=[...new Set([P.p1,P.p2].flatMap(k=>trackReq(k).lab))];
  let r=reqCard(degreeGroups())+(__PR.tracks?trackCards(got,pc,labs):'');
  $('#reqs').innerHTML=r;
  /* target */
