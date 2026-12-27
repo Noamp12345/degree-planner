@@ -228,7 +228,7 @@ body.semfull #plan,#plan.noprog{display:block}
 @media (min-width:1000px){body.cdside{--side:clamp(360px,34vw,480px);padding-left:var(--side)!important}
  #cdlg{background:none;justify-content:flex-end;padding:0;pointer-events:none}
  #cdlg .csheet{pointer-events:auto;width:clamp(360px,34vw,480px);height:100%;border-radius:0;border-width:0 1px 0 0;box-shadow:4px 0 22px #0003;padding:12px 18px 30px}
- #cdlg .gn{width:150px}#cdlg .glab{width:56px}
+ #cdlg .gn{width:150px}#cdlg .glab{width:56px}#cdlg .grow.nx .glab{width:auto}
  body.cdside #sems .cc[data-c]{opacity:.38}}
 @media (max-width:700px){#wiz{padding:0}#cdlg{padding:0}.csheet{border-radius:0;height:100%;width:100%;padding:10px 12px 90px}.gn{width:132px;font-size:12px}.glab{width:46px;font-size:11px}}
 </style>
@@ -591,7 +591,7 @@ function where(c){const k=same(c),all=P.c.filter(x=>same(x.code)==k),r=records()
 function edgeProblem(p,d,co){const a=where(p),b=where(d);if(a.done||b.done||(b.e&&b.e.ap))return '';
  if(!a.planned)return a.fail?'נכשלת בו ולא תוכנן שוב':'לא בתוכנית';
  if(b.planned&&(co?a.sem>b.sem:a.sem>=b.sem))return a.sem==b.sem?'באותו סמסטר עם הקורס שתלוי בו':'מתוכנן אחרי הקורס שתלוי בו';return ''}
-const nextOf=c=>allCodes().filter(k=>k!=c&&(info(k).p.includes(c)||info(k).c.includes(c)));
+const nextOf=c=>allCodes().filter(k=>k!=c&&info(k).p.includes(c));
 const reqsOf=c=>[...info(c).p.filter(known).map(p=>[p,false]),...info(c).c.filter(known).map(p=>[p,true])];
 function chainOf(t){const seen=new Set([t]),edges=[],q=[t];while(q.length){const d=q.shift();for(const [p,co] of reqsOf(d)){edges.push([p,d,co]);if(!seen.has(p)){seen.add(p);q.push(p)}}}return{nodes:[...seen],edges}}
 function pathView(c){const {nodes,edges}=chainOf(c),bad={};for(const [p,d,co] of edges){const why=edgeProblem(p,d,co);if(why)bad[p]=bad[p]||why}
@@ -605,17 +605,17 @@ function pathView(c){const {nodes,edges}=chainOf(c),bad={};for(const [p,d,co] of
  const node=n=>{const w=where(n);return `<button class="gn ${n==c?'target':bad[n]?'bad':w.done?'done':''}" data-n="${n}" ${n==c?'':`data-cd="${n}"`}><b>${bad[n]?'⚠ ':''}${name(n)}</b><small>${n==c?'היעד'+(bad[n]?' · '+bad[n]:''):bad[n]||(w.done?'✓ הושלם':w.planned?'מתוכנן':'')}</small></button>`};
  const nx=nextOf(c).filter(n=>!nodes.includes(n)),rank=n=>where(n).planned?0:where(n).done?1:2;nx.sort((a,b)=>rank(a)-rank(b));
  const fwd=cdAll||nx.length<=8?nx:nx.slice(0,6),fnode=n=>{const w=where(n);return `<button class="gn ${w.done?'done':''}" data-n="${n}" data-cd="${n}"><b>${name(n)}</b><small>${w.done?'✓ הושלם':w.planned?'מתוכנן · '+semL(w.sem):'לא בתוכנית'}</small></button>`};
- const next=nx.length?`<div class="grow nx"><span class="glab">חוסם ישירות</span><div class="gnodes">${fwd.map(fnode).join('')}${fwd.length<nx.length?`<button class="gn done more" data-gall2><b>עוד ${nx.length-fwd.length} קורסים</b><small>הצגה ⌄</small></button>`:''}</div></div>`:'';
+ const next=nx.length?`<div class="grow nx fw"><span class="glab">חוסם ישירות</span><div class="gnodes">${fwd.map(fnode).join('')}${fwd.length<nx.length?`<button class="gn done more" data-gall2><b>עוד ${nx.length-fwd.length} קורסים</b><small>הצגה ⌄</small></button>`:''}</div></div>`:'';
  return `<p class="csum">${nodes.length} קורסים בשרשרת · ${done} הושלמו · ${plan} מתוכננים${nb?` · <b class="red">${nb==1?'בעיה אחת':nb+' בעיות'}</b>`:''}</p>`+
   (nb?`<div class="obst"><b>⚠ מכשול בדרך</b>${Object.entries(Object.entries(bad).reduce((g,[n,w])=>((g[w]=g[w]||[]).push(name(n)),g),{})).map(([w,l])=>`<div><b>${w}:</b> ${l.join(', ')}</div>`).join('')}</div>`:'')+
   (nodes.length==1?'<p class="csum">לקורס אין דרישות קדם.</p>':'')+
-  (nx.length?'':'<p class="csum">לפי התוכנית, הקורס לא חוסם אף קורס.</p>')+
+  (nx.length?'':'<p class="csum">לפי התוכנית, הקורס לא חוסם אף קורס.'+(typeof __PR=='undefined'&&BASEC.includes(c)&&!PROJ.includes(c)?' כמו כל קורסי החובה, הוא נדרש לפרויקט הגמר.':'')+'</p>')+
   `<div id="graph"><svg></svg>${next}${order.map(k=>`<div class="grow"><span class="glab">${k=='t'||k[0]=='x'?'לא בתוכנית':semL(+k)}</span><div class="gnodes">${rows[k].map(node).join('')}</div></div>`).join('')}`+
   (hidden.length?`<div class="grow"><span class="glab"></span><div class="gnodes"><button class="gn done more" data-n="*" data-gall2><b>✓ ${hidden.length} קורסי יסוד הושלמו</b><small>הצגה ⌄</small></button></div></div>`:cdAll?'<div class="grow"><span class="glab"></span><div class="gnodes"><button class="linkb" data-gall2>הסתרת קורסי היסוד</button></div></div>':'')+'</div>'}
 function drawEdges(){const g=cdBox.querySelector('#graph');if(!g)return;const svg=g.querySelector('svg'),o=g.getBoundingClientRect(),at=n=>g.querySelector(`[data-n="${n}"]`);
  const {edges}=chainOf(cdCur),seen=new Set();let h='<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>';
  /* one arrow to the whole box of blocked courses: a line to each of them would cross the others */
- const box=g.querySelector('.grow.nx .gnodes'),tg=at(cdCur);if(box&&tg){const r=tg.getBoundingClientRect(),s=box.getBoundingClientRect(),x=r.left+r.width/2-o.left;h+=`<path d="M${x} ${r.top-o.top}L${x} ${s.bottom-o.top+2}" marker-end="url(#ah)"/>`}
+ const box=g.querySelector('.grow.fw .gnodes'),tg=at(cdCur);if(box&&tg){const r=tg.getBoundingClientRect(),s=box.getBoundingClientRect(),x=r.left+r.width/2-o.left;h+=`<path d="M${x} ${r.top-o.top}L${x} ${s.bottom-o.top+2}" marker-end="url(#ah)"/>`}
  for(const [p,d,co] of edges){const a=at(p)||at('*'),b=at(d);if(!a||!b)continue;const why=edgeProblem(p,d,co),key=(at(p)?p:'*')+'>'+d;if(seen.has(key))continue;seen.add(key);
   const r=a.getBoundingClientRect(),s=b.getBoundingClientRect(),x1=r.left+r.width/2-o.left,x2=s.left+s.width/2-o.left;let y1,y2,path;
   if(r.top>s.bottom){y1=r.top-o.top;y2=s.bottom-o.top;const m=(y1+y2)/2;path=`M${x1} ${y1}C${x1} ${m} ${x2} ${m} ${x2} ${y2}`}
@@ -628,7 +628,7 @@ function detailView(c){const w=where(c),i=info(c),e=w.e,sems=vis(),ok=!reqsOf(c)
  const item=(k,note,cl)=>`<button class="citem" data-cd="${k}"><span>${name(k)}</span><small dir="ltr">${k.startsWith('GEN')?'':k}</small></button>${note?`<div class="cnote ${cl||''}">${note}</div>`:''}`;
  const req=([p,co])=>{const a=where(p),why=edgeProblem(p,c,co);return item(p,a.done?'✓ הושלם':why?'⚠ '+why+(a.planned?' ('+semL(a.sem)+')':''):a.planned?'מתוכנן כראוי אך טרם הושלם ('+semL(a.sem)+')':a.fail?'נכשל':'לא בתוכנית',a.done?'g':why?'red':'o')};
  const list=(t,a)=>a.length?`<h3>${t}</h3>${a.join('')}`:'';
- const deps=allCodes().filter(k=>info(k).p.includes(c)),codeps=allCodes().filter(k=>info(k).c.includes(c));
+ const deps=allCodes().filter(k=>info(k).p.includes(c));
  const tracks=T.filter(t=>[...t.core,...t.mand,...t.elec,...t.lab].includes(c)).map(t=>`<span class="bdg">${t.name}</span>`).join(' ');
  const av=AVG[c],avh=!HASAVG?'':`<h3>ממוצע עבר</h3>`+(av?`<div class="avbig"><b>${av[0].toFixed(1)}</b> <span>ממוצע הקורס במחלקה, לפי ${av[1]==1?'סמסטר אחד':av[1]+' סמסטרים'}</span></div><div class="avl">${(av[2]||[]).map((v,k)=>v?`<span><small dir="ltr">${TERMN[k]}</small><b>${v.toFixed(1)}</b></span>`:'').join('')}</div>`:'<p class="csum">אין נתון על הקורס בקובץ הממוצעים.</p>');
  const opts=v=>sems.map(k=>`<option value="${k}" ${k==v?'selected':''}>${semL(k)} · ${SEMN(k)}</option>`).join('');
@@ -640,7 +640,7 @@ function detailView(c){const w=where(c),i=info(c),e=w.e,sems=vis(),ok=!reqsOf(c)
  if(e)h+=`<div class="gbox"><span>ציון: <b>${e.st=='bin'?'עבר (בינארי)':e.st=='binf'?'לא עבר (בינארי)':e.grade!=null?(e.st=='plan'?'צפוי ':'')+e.grade:'ללא ציון'}</b></span><span><input type="number" id="cdg" min="0" max="100" placeholder="ציון" value="${e.grade??''}"><button data-cg>שמירה</button><button data-cbin>עבר בינארי</button>${e.st!='plan'||e.grade!=null?'<button data-cclr>ללא ציון</button>':''}</span></div>
   <button class="danger" data-crm>🗑 ${cdSure?'בטוח? לחצו שוב':'הסר מהתוכנית'}</button><h3>העברה לסמסטר</h3><select id="cdmove">${opts(e.sem)}</select>`;
  else h+=`<h3>הוספה לתוכנית</h3><div class="crow1"><select id="cdsem">${opts(sems.find(k=>k>NOW&&offered(c,k))??sems[sems.length-1])}</select><button class="primary" data-cadd>הוסף</button></div>`;
- h+=list('דרישות קדם',reqsOf(c).filter(x=>!x[1]).map(req))+list('קורסים צמודים',reqsOf(c).filter(x=>x[1]).map(req))+list('חוסם ישירות',[...new Set([...deps,...codeps])].map(k=>item(k)))+avh;
+ h+=list('דרישות קדם',reqsOf(c).filter(x=>!x[1]).map(req))+list('קורסים צמודים',reqsOf(c).filter(x=>x[1]).map(req))+list('חוסם ישירות',deps.map(k=>item(k)))+avh;
  if(!c.startsWith('GEN'))h+=`<h3>פתיחת הקורס</h3><p>${e&&!w.done?`${semL(e.sem)}: <b>${offered(c,e.sem)?'נפתח בסמסטר זה':'לא נפתח בסמסטר זה'}</b><br>`:''}<span class="csum">לפי התוכנית: ${i.s=='A'?'סמסטר א׳':i.s=='B'?'סמסטר ב׳':i.s?'סמסטר א׳ וב׳':'לא צוין'}</span></p>`;
  if(tracks)h+=`<h3>הקורס מופיע במסלולים</h3><p>${tracks}</p>`;return h}
 function cdRender(){if(!cdCur)return;const c=cdCur,w=where(c),old=cdBox.querySelector('.csheet'),top=old&&old.dataset.k==c+cdTab?old.scrollTop:0;
