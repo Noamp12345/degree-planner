@@ -211,6 +211,7 @@ body.semfull #plan,#plan.noprog{display:block}
 .grow{display:flex;gap:8px;padding:16px 0;border-bottom:1px dashed var(--line)}.grow:last-child{border-bottom:0}.glab{flex:none;width:72px;font-size:12px;color:var(--mut);font-weight:700}.gnodes{flex:1;display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
 .gn{position:relative;z-index:1;width:170px;background:var(--card);border-radius:12px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;cursor:pointer;font-size:13px}.gn small{color:var(--mut)}
 .gn.target{background:var(--ink);color:var(--bg);cursor:default}.gn.target small{color:inherit;opacity:.75}.gn.bad{border-color:var(--blk);background:color-mix(in srgb,var(--blk) 10%,var(--card))}.gn.done{border-style:dashed;border-color:#4caf6a;background:color-mix(in srgb,#4caf6a 10%,var(--card))}.gn.more{width:auto;padding-inline:24px}
+.grow.nx{display:block}.grow.nx .glab{display:block;width:auto;margin-bottom:8px}.grow.nx .gnodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}#cdlg .grow.nx .gn{width:auto}
 .linkb{border:0;background:none;color:var(--req);position:relative;z-index:1;cursor:pointer}
 .crow1{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap}#cdlg button.primary,#wiz button.primary{background:var(--ink);color:var(--bg);font-weight:700}
 .gbox{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 12px}.gbox>span:last-child{display:flex;gap:6px;flex-wrap:wrap}#cdg{width:90px}
@@ -420,8 +421,13 @@ const myTracks=()=>P.notrack||(typeof __PR!='undefined'&&!__PR.tracks)?[]:[...ne
 const typeOf=c=>(P.types&&P.types[c])||'';
 const keepAs=(c,...ok)=>!typeOf(c)||ok.includes(typeOf(c));
 const baseReq=()=>[...new Set([...(exempt()?BASEC.filter(c=>c!='15315051'):BASEC).filter(c=>keepAs(c,'mand')),...Object.keys(P.types||{}).filter(c=>typeOf(c)=='mand')])];
+/* the yearbook: these are 3 credits when taken from 2027/28 (semester index 6) on, 4 before that */
+const LATECR=['37111631','37110342','37110351'];
+const lateCr=(code,sem)=>typeof __PR=='undefined'&&LATECR.includes(code)&&sem>=6&&!P.custom[code]?.cr;
+const crAt=(code,sem)=>lateCr(code,sem)?3:info(code).cr;
+const placedAt=code=>{const e=P.c.filter(x=>x.code==code).pop();return e?e.sem:-1};
 const info=code=>{const b=S[code]||{n:code,p:[],c:[],s:''},u=P.custom[code]||{};
- return {n:u.n||b.n,p:(u.p&&u.p.length?u.p:b.p).filter(x=>!(x=='15315051'&&exempt())),c:b.c,s:u.s||b.s,cr:code.startsWith('GEN')?2:u.cr??CR[code]??3,year:u.year||0,eng:!!u.eng,gen:!!u.gen||code.startsWith('GEN'),u:b.u}};
+ return {n:u.n||b.n,p:(u.p&&u.p.length?u.p:b.p).filter(x=>!(x=='15315051'&&exempt())),c:b.c,s:u.s||b.s,cr:code.startsWith('GEN')?2:lateCr(code,placedAt(code))?3:u.cr??CR[code]??3,year:u.year||0,eng:!!u.eng,gen:!!u.gen||code.startsWith('GEN'),u:b.u}};
 const name=c=>c.startsWith('GEN')?(P.custom[c]&&P.custom[c].n)||'קורס כללי':info(c).n;
 const clean=t=>String(t).replace(/[<>"&]/g,'').trim();
 const setGen=(c,t)=>{const n=clean(t);if(n)P.custom[c]={n,cr:2,gen:true};else delete P.custom[c]};
@@ -458,7 +464,7 @@ function problems(e){const i=info(e.code),out=[];if(e.st!='plan')return out;
 /* one record per course: the latest result, or the planned entry if there is none */
 function records(){const m={};bySem(P.c).forEach(e=>{const k=same(e.code),o=m[k];if(!o||e.st!='plan'||o.st=='plan')m[k]=e});return Object.values(m)}
 /* average: a later result (numeric or binary) replaces the earlier one */
-function gradeAvg(filter){const m={};bySem(P.c).forEach(e=>{if((e.st!='plan'||e.grade!=null)&&filter(e))m[e.code]=e});let s=0,w=0;const codes=[];for(const e of Object.values(m)){if(e.grade==null||e.st=='bin'||e.st=='binf')continue;const cr=info(e.code).cr;s+=e.grade*cr;w+=cr;codes.push(e.code)}return{a:w?s/w:0,w,s,codes}}
+function gradeAvg(filter){const m={};bySem(P.c).forEach(e=>{if((e.st!='plan'||e.grade!=null)&&filter(e))m[e.code]=e});let s=0,w=0;const codes=[];for(const e of Object.values(m)){if(e.grade==null||e.st=='bin'||e.st=='binf')continue;const cr=crAt(e.code,e.sem);s+=e.grade*cr;w+=cr;codes.push(e.code)}return{a:w?s/w:0,w,s,codes}}
 /* credit buckets; list = codes counted */
 function buckets(codes){const t=[T[P.p1],T[P.p2]],u=[...new Set(codes)];
  const isCore=c=>typeOf(c)?typeOf(c)=='core':T.some(x=>x.core.includes(c));
@@ -529,7 +535,7 @@ function suggest(quiet){ed=null;
  const has=e=>P.c.some(x=>x.code==e.code&&x.sem==e.sem);
  P.sugg=placed.filter(e=>!has(e)).map(e=>({code:e.code,sem:e.sem,ap:e.ap,show:false}));P.n=Math.max(P.n,maxS+1);
  let m=`<p class="ok2"><b>ההצעה מוכנה. סיום משוער: ${SEMN(maxS)}, בערך ב־<bdi>${endDate(maxS)}</bdi>.</b><br><small>התאריך הוא הערכה לפי סוף הלימודים בסמסטר, לא כולל תקופת בחינות.</small></p>`;
- if(HASAVG){const known=placed.filter(e=>AVG[e.code]),w=known.reduce((a,e)=>a+info(e.code).cr,0),s=known.reduce((a,e)=>a+avgOf(e.code)*info(e.code).cr,0),mine=gradeAvg(e=>e.st!='plan');
+ if(HASAVG){const known=placed.filter(e=>AVG[e.code]),w=known.reduce((a,e)=>a+crAt(e.code,e.sem),0),s=known.reduce((a,e)=>a+avgOf(e.code)*crAt(e.code,e.sem),0),mine=gradeAvg(e=>e.st!='plan');
   if(w)m+=`<p>ממוצע המחלקה בקורסים שבתוכנית: <b>${(s/w).toFixed(1)}</b>. אם תקבל בכל אחד מהם את ממוצע הקורס, ממוצע התואר יהיה בערך <b>${((mine.s+s)/(mine.w+w)).toFixed(1)}</b>.<br><small>לפי ${known.length} מתוך ${placed.length} קורסים שיש עליהם נתון. קורסים שכבר תכננת נשארים בתוכנית; כדי שיבחרו מחדש, הסר אותם.</small></p>`}
  if(left.size)m+='<p class="warn">לא הצלחתי לשבץ: '+[...left].map(name).join(', ')+'</p>';
  if(!P.sugg.length)m+='<p>התוכנית שלך כבר כוללת את כל ההצעה.</p>';
@@ -585,6 +591,7 @@ function where(c){const k=same(c),all=P.c.filter(x=>same(x.code)==k),r=records()
 function edgeProblem(p,d,co){const a=where(p),b=where(d);if(a.done||b.done||(b.e&&b.e.ap))return '';
  if(!a.planned)return a.fail?'נכשלת בו ולא תוכנן שוב':'לא בתוכנית';
  if(b.planned&&(co?a.sem>b.sem:a.sem>=b.sem))return a.sem==b.sem?'באותו סמסטר עם הקורס שתלוי בו':'מתוכנן אחרי הקורס שתלוי בו';return ''}
+const nextOf=c=>allCodes().filter(k=>k!=c&&(info(k).p.includes(c)||info(k).c.includes(c)));
 const reqsOf=c=>[...info(c).p.filter(known).map(p=>[p,false]),...info(c).c.filter(known).map(p=>[p,true])];
 function chainOf(t){const seen=new Set([t]),edges=[],q=[t];while(q.length){const d=q.shift();for(const [p,co] of reqsOf(d)){edges.push([p,d,co]);if(!seen.has(p)){seen.add(p);q.push(p)}}}return{nodes:[...seen],edges}}
 function pathView(c){const {nodes,edges}=chainOf(c),bad={};for(const [p,d,co] of edges){const why=edgeProblem(p,d,co);if(why)bad[p]=bad[p]||why}
@@ -596,13 +603,19 @@ function pathView(c){const {nodes,edges}=chainOf(c),bad={};for(const [p,d,co] of
  const keys=Object.keys(rows),nums=keys.filter(k=>k[0]!='t'&&k[0]!='x').sort((a,b)=>b-a),gaps=keys.filter(k=>k[0]=='x').sort(),from=me.sem??Infinity;
  const order=[...(rows.t?['t']:[]),...nums.filter(k=>+k>=from),...gaps,...nums.filter(k=>+k<from)];
  const node=n=>{const w=where(n);return `<button class="gn ${n==c?'target':bad[n]?'bad':w.done?'done':''}" data-n="${n}" ${n==c?'':`data-cd="${n}"`}><b>${bad[n]?'⚠ ':''}${name(n)}</b><small>${n==c?'היעד'+(bad[n]?' · '+bad[n]:''):bad[n]||(w.done?'✓ הושלם':w.planned?'מתוכנן':'')}</small></button>`};
+ const nx=nextOf(c).filter(n=>!nodes.includes(n)),rank=n=>where(n).planned?0:where(n).done?1:2;nx.sort((a,b)=>rank(a)-rank(b));
+ const fwd=cdAll||nx.length<=8?nx:nx.slice(0,6),fnode=n=>{const w=where(n);return `<button class="gn ${w.done?'done':''}" data-n="${n}" data-cd="${n}"><b>${name(n)}</b><small>${w.done?'✓ הושלם':w.planned?'מתוכנן · '+semL(w.sem):'לא בתוכנית'}</small></button>`};
+ const next=nx.length?`<div class="grow nx"><span class="glab">חוסם ישירות</span><div class="gnodes">${fwd.map(fnode).join('')}${fwd.length<nx.length?`<button class="gn done more" data-gall2><b>עוד ${nx.length-fwd.length} קורסים</b><small>הצגה ⌄</small></button>`:''}</div></div>`:'';
  return `<p class="csum">${nodes.length} קורסים בשרשרת · ${done} הושלמו · ${plan} מתוכננים${nb?` · <b class="red">${nb==1?'בעיה אחת':nb+' בעיות'}</b>`:''}</p>`+
   (nb?`<div class="obst"><b>⚠ מכשול בדרך</b>${Object.entries(Object.entries(bad).reduce((g,[n,w])=>((g[w]=g[w]||[]).push(name(n)),g),{})).map(([w,l])=>`<div><b>${w}:</b> ${l.join(', ')}</div>`).join('')}</div>`:'')+
   (nodes.length==1?'<p class="csum">לקורס אין דרישות קדם.</p>':'')+
-  `<div id="graph"><svg></svg>${order.map(k=>`<div class="grow"><span class="glab">${k=='t'||k[0]=='x'?'לא בתוכנית':semL(+k)}</span><div class="gnodes">${rows[k].map(node).join('')}</div></div>`).join('')}`+
+  (nx.length?'':'<p class="csum">לפי התוכנית, הקורס לא חוסם אף קורס.</p>')+
+  `<div id="graph"><svg></svg>${next}${order.map(k=>`<div class="grow"><span class="glab">${k=='t'||k[0]=='x'?'לא בתוכנית':semL(+k)}</span><div class="gnodes">${rows[k].map(node).join('')}</div></div>`).join('')}`+
   (hidden.length?`<div class="grow"><span class="glab"></span><div class="gnodes"><button class="gn done more" data-n="*" data-gall2><b>✓ ${hidden.length} קורסי יסוד הושלמו</b><small>הצגה ⌄</small></button></div></div>`:cdAll?'<div class="grow"><span class="glab"></span><div class="gnodes"><button class="linkb" data-gall2>הסתרת קורסי היסוד</button></div></div>':'')+'</div>'}
 function drawEdges(){const g=cdBox.querySelector('#graph');if(!g)return;const svg=g.querySelector('svg'),o=g.getBoundingClientRect(),at=n=>g.querySelector(`[data-n="${n}"]`);
  const {edges}=chainOf(cdCur),seen=new Set();let h='<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>';
+ /* one arrow to the whole box of blocked courses: a line to each of them would cross the others */
+ const box=g.querySelector('.grow.nx .gnodes'),tg=at(cdCur);if(box&&tg){const r=tg.getBoundingClientRect(),s=box.getBoundingClientRect(),x=r.left+r.width/2-o.left;h+=`<path d="M${x} ${r.top-o.top}L${x} ${s.bottom-o.top+2}" marker-end="url(#ah)"/>`}
  for(const [p,d,co] of edges){const a=at(p)||at('*'),b=at(d);if(!a||!b)continue;const why=edgeProblem(p,d,co),key=(at(p)?p:'*')+'>'+d;if(seen.has(key))continue;seen.add(key);
   const r=a.getBoundingClientRect(),s=b.getBoundingClientRect(),x1=r.left+r.width/2-o.left,x2=s.left+s.width/2-o.left;let y1,y2,path;
   if(r.top>s.bottom){y1=r.top-o.top;y2=s.bottom-o.top;const m=(y1+y2)/2;path=`M${x1} ${y1}C${x1} ${m} ${x2} ${m} ${x2} ${y2}`}
@@ -627,7 +640,7 @@ function detailView(c){const w=where(c),i=info(c),e=w.e,sems=vis(),ok=!reqsOf(c)
  if(e)h+=`<div class="gbox"><span>ציון: <b>${e.st=='bin'?'עבר (בינארי)':e.st=='binf'?'לא עבר (בינארי)':e.grade!=null?(e.st=='plan'?'צפוי ':'')+e.grade:'ללא ציון'}</b></span><span><input type="number" id="cdg" min="0" max="100" placeholder="ציון" value="${e.grade??''}"><button data-cg>שמירה</button><button data-cbin>עבר בינארי</button>${e.st!='plan'||e.grade!=null?'<button data-cclr>ללא ציון</button>':''}</span></div>
   <button class="danger" data-crm>🗑 ${cdSure?'בטוח? לחצו שוב':'הסר מהתוכנית'}</button><h3>העברה לסמסטר</h3><select id="cdmove">${opts(e.sem)}</select>`;
  else h+=`<h3>הוספה לתוכנית</h3><div class="crow1"><select id="cdsem">${opts(sems.find(k=>k>NOW&&offered(c,k))??sems[sems.length-1])}</select><button class="primary" data-cadd>הוסף</button></div>`;
- h+=avh+list('דרישות קדם',reqsOf(c).filter(x=>!x[1]).map(req))+list('קורסים צמודים',reqsOf(c).filter(x=>x[1]).map(req))+list('קורסים התלויים בקורס זה',[...new Set([...deps,...codeps])].map(k=>item(k)));
+ h+=list('דרישות קדם',reqsOf(c).filter(x=>!x[1]).map(req))+list('קורסים צמודים',reqsOf(c).filter(x=>x[1]).map(req))+list('חוסם ישירות',[...new Set([...deps,...codeps])].map(k=>item(k)))+avh;
  if(!c.startsWith('GEN'))h+=`<h3>פתיחת הקורס</h3><p>${e&&!w.done?`${semL(e.sem)}: <b>${offered(c,e.sem)?'נפתח בסמסטר זה':'לא נפתח בסמסטר זה'}</b><br>`:''}<span class="csum">לפי התוכנית: ${i.s=='A'?'סמסטר א׳':i.s=='B'?'סמסטר ב׳':i.s?'סמסטר א׳ וב׳':'לא צוין'}</span></p>`;
  if(tracks)h+=`<h3>הקורס מופיע במסלולים</h3><p>${tracks}</p>`;return h}
 function cdRender(){if(!cdCur)return;const c=cdCur,w=where(c),old=cdBox.querySelector('.csheet'),top=old&&old.dataset.k==c+cdTab?old.scrollTop:0;
@@ -750,7 +763,7 @@ function inDraft(fn){const keep=P.c,d=draft();P.c=[...keep.filter(e=>!editable(e
 let dTab='mine',dq='',dMsg='';
 const simEl=document.querySelector('#simbox');
 const simSems=()=>[...new Set([...vis().filter(s=>s>=NOW),...draft().map(e=>e.sem)])].sort((a,b)=>a-b);
-const loadOf=s=>draft().filter(e=>e.sem==s).reduce((a,e)=>a+info(e.code).cr,0);
+const loadOf=s=>draft().filter(e=>e.sem==s).reduce((a,e)=>a+crAt(e.code,e.sem),0);
 const semTxt=c=>({A:'סמסטר א׳',B:'סמסטר ב׳',AB:'א׳ וב׳'})[info(c).s]||'';
 function ditem(c){return `<div class="ditem" data-c="${c}"><span>${name(c)}<small>${info(c).cr} נק״ז</small></span><button data-dadd="${c}" title="הוסף לסמסטר המתאים הראשון">+</button></div>`}
 /* obligations first: my tracks, then the rest of the degree; electives are offered only once both are filled */
@@ -796,14 +809,14 @@ function sideOther(){const ks=myTracks(),taken=new Set([...BASEC,...PROJ]);
  return `<input id="dq" placeholder="חיפוש" value="${clean(dq)}">${h||'<p class="csum">אין קורסים להצגה.</p>'}`}
 /* load: a "hard" course is one whose department average is in the lowest quarter */
 const HARD=79,isHard=c=>AVG[c]!=null&&avgOf(c)<HARD;
-function loadLine(list){if(!HASAVG||!list.length)return '';const k=list.filter(e=>AVG[e.code]),w=k.reduce((a,e)=>a+info(e.code).cr,0),h=k.filter(e=>isHard(e.code));
- if(!w)return '';const avg=(k.reduce((a,e)=>a+avgOf(e.code)*info(e.code).cr,0)/w).toFixed(1);
+function loadLine(list){if(!HASAVG||!list.length)return '';const k=list.filter(e=>AVG[e.code]),w=k.reduce((a,e)=>a+crAt(e.code,e.sem),0),h=k.filter(e=>isHard(e.code));
+ if(!w)return '';const avg=(k.reduce((a,e)=>a+avgOf(e.code)*crAt(e.code,e.sem),0)/w).toFixed(1);
  return `<div class="dload ${h.length>=3?'heavy':''}" title="${h.map(e=>name(e.code)).join(', ')}">ממוצע מחלקה ${avg}${k.length<list.length?` (${k.length} מתוך ${list.length} קורסים)`:''}${h.length?` · ${h.length==1?'קורס קשה אחד':h.length+' קורסים קשים'}`:''}${h.length>=3?'<br>⚠ עומס: כדאי לפזר':''}</div>`}
 /* two drafts side by side */
 function withList(list,fn){const keep=P.c;P.c=[...keep.filter(e=>!editable(e)),...list];try{return fn()}finally{P.c=keep}}
-function draftStats(list){return withList(list,()=>{const sems=[...new Set(list.map(e=>e.sem))].sort((a,b)=>a-b),load=k=>list.filter(e=>e.sem==k).reduce((a,e)=>a+info(e.code).cr,0),last=sems[sems.length-1];
+function draftStats(list){return withList(list,()=>{const sems=[...new Set(list.map(e=>e.sem))].sort((a,b)=>a-b),load=k=>list.filter(e=>e.sem==k).reduce((a,e)=>a+crAt(e.code,e.sem),0),last=sems[sems.length-1];
  const G=degreeGroups().filter(g=>g.n>0),planned=records().filter(e=>!failed(e)||P.c.some(x=>x.code==e.code&&x.st=='plan'));
- const mine=gradeAvg(e=>e.st!='plan'),k=list.filter(e=>AVG[e.code]&&!mine.codes.includes(e.code)),w=k.reduce((a,e)=>a+info(e.code).cr,0),sum=k.reduce((a,e)=>a+avgOf(e.code)*info(e.code).cr,0);
+ const mine=gradeAvg(e=>e.st!='plan'),k=list.filter(e=>AVG[e.code]&&!mine.codes.includes(e.code)),w=k.reduce((a,e)=>a+crAt(e.code,e.sem),0),sum=k.reduce((a,e)=>a+avgOf(e.code)*crAt(e.code,e.sem),0);
  const rows=[];if(HASAVG)rows.push(['ממוצע תואר צפוי',mine.w+w?((mine.s+sum)/(mine.w+w)).toFixed(2):'-']);
  rows.push(['סיום משוער',last===undefined?'-':`${semL(last)} · ${endDate(last)}`],['סמסטרים עם קורסים',sems.length],['העומס הגבוה ביותר',num(Math.max(0,...sems.map(load)))+' נק״ז'],['נק״ז לתואר',`${num(total(buckets(planned.map(e=>e.code)))+reserve())} / ${degTotal||'?'}`],['דרישות תואר',`${G.filter(g=>g.p>=g.n).length} מתוך ${G.length}`],['אזהרות',list.reduce((a,e)=>a+problems(e).length,0)]);
  if(HASAVG)rows.push(['סמסטרים עמוסים בקורסים קשים',sems.filter(k=>list.filter(e=>e.sem==k&&isHard(e.code)).length>=3).length]);
@@ -822,10 +835,10 @@ function compareBox(){const L=[...(P.alts||[])].sort((a,b)=>a.n-b.n);if(!L.lengt
  <div class="dbtns"><button data-bswap="${o.n}">עבור ל${it}</button><button data-bdel="${o.n}">מחק את ${it}</button></div></div>`}
 function simDraw(){if(!simEl)return;if(P.draftB){P.alts=[...(P.alts||[]),{n:dnum()+1,l:P.draftB,b:planSig()}];delete P.draftB}if(P.draft&&sigOf(P.draft)==planSig()){delete P.draft;delete P.draftBase}
  const changed=!!P.draft,stale=changed&&P.draftBase!=planSig(),sc=simEl.querySelector('#simb')?.scrollLeft,ss=simEl.querySelector('#simside')?.scrollTop;
- const done=records().filter(passed),doneCr=num(done.reduce((a,e)=>a+info(e.code).cr,0));
+ const done=records().filter(passed),doneCr=num(done.reduce((a,e)=>a+crAt(e.code,e.sem),0));
  simEl.innerHTML=inDraft(()=>{const sems=simSems();let warns=0;
   const cols=sems.map(s=>{const es=draft().map((e,i)=>[e,i]).filter(x=>x[0].sem==s),load=num(loadOf(s));let n=0;
-   const cards=es.map(([e,i])=>{const pr=problems(e);n+=pr.length;return `<div class="cc dcard ${pr.length?'bad':''}" data-di="${i}" data-c="${e.code}"><div class="top"><span>${name(e.code)}</span><button data-ddel="${i}" title="הסר">✕</button></div><div>${info(e.code).cr} נק״ז</div>${pr.map(p=>`<div class="${p==NOFFER?'soft':'warn'}">⚠ ${p}</div>`).join('')}${pr.some(p=>p!=NOFFER)||e.ap?`<label><input type="checkbox" data-dap="${i}" ${e.ap?'checked':''}> הקדם תקין (יש לי אישור)</label>`:''}</div>`}).join('');
+   const cards=es.map(([e,i])=>{const pr=problems(e);n+=pr.length;return `<div class="cc dcard ${pr.length?'bad':''}" data-di="${i}" data-c="${e.code}"><div class="top"><span>${name(e.code)}</span><button data-ddel="${i}" title="הסר">✕</button></div><div>${crAt(e.code,e.sem)} נק״ז</div>${pr.map(p=>`<div class="${p==NOFFER?'soft':'warn'}">⚠ ${p}</div>`).join('')}${pr.some(p=>p!=NOFFER)||e.ap?`<label><input type="checkbox" data-dap="${i}" ${e.ap?'checked':''}> הקדם תקין (יש לי אישור)</label>`:''}</div>`}).join('');
    const fixed=P.c.filter(e=>e.sem==s&&!editable(e)).map(e=>`<div class="cc fixed"><div class="top"><span>✓ ${name(e.code)}</span></div></div>`).join('');
    const over=load>P.max;warns+=n+(over?1:0);
    return `<div class="dsem" data-ds="${s}"><h3>${semL(s)}<small>${SEMN(s)}</small></h3><div class="dstat ${over||n?'no':'yes'}">${load} / ${P.max} נק״ז · ${over?'חורג מהמקסימום':n?n==1?'בעיה אחת':n+' בעיות':'✓ תקין'}</div>${loadLine(es.map(x=>x[0]))}${fixed}${cards}</div>`}).join('');
@@ -856,15 +869,15 @@ function overIdeas(lost){const d=draftEdit(),first=Math.max(NOW,P.from),out=[],l
  for(const code of lost){const x={code,sem:first,grade:null,st:'plan',ap:false},cr=info(code).cr;d.push(x);
   for(let s=Math.ceil(first);s<first+20;s++){if(loadOf(s)-(x.sem==s?cr:0)+cr>P.max+EXTRA||!freeAt(x,s))continue;x.sem=s;out.push({code,to:s,add:true,load:loadOf(s),why:['אין לו מקום בתוכנית בלי חריגה',...whyOver(x,d)]});break}
   d.splice(d.indexOf(x),1)}
- for(const e of d){if(locked(e)||e.code.startsWith('GEN')||PROJ.includes(e.code))continue;const cr=info(e.code).cr,deps=depsOf(e,d);if(!deps.length)continue;
+ for(const e of d){if(locked(e)||e.code.startsWith('GEN')||PROJ.includes(e.code))continue;const cr=crAt(e.code,e.sem),deps=depsOf(e,d);if(!deps.length)continue;
   for(let t=Math.ceil(first);t<e.sem;t++){const load=loadOf(t)+cr;if(load<=P.max||load>P.max+EXTRA||!fits(e,t,d))continue;
-   const from=e.sem;e.sem=t;const gain=deps.filter(x=>{if(locked(x))return false;for(let u=Math.ceil(t)+1;u<x.sem;u++)if(loadOf(u)+info(x.code).cr<=P.max&&fits(x,u,d))return true;return false});e.sem=from;
+   const from=e.sem;e.sem=t;const gain=deps.filter(x=>{if(locked(x))return false;for(let u=Math.ceil(t)+1;u<x.sem;u++)if(loadOf(u)+crAt(x.code,u)<=P.max&&fits(x,u,d))return true;return false});e.sem=from;
    if(gain.length){out.push({code:e.code,from,to:t,load,why:[...whyOver(e,d),`בלי החריגה הוא נשאר ב${semL(from)}, ואי אפשר להקדים את ${gain.map(x=>name(x.code)).join(', ')}`]});break}}}
  over=out.slice(0,5);overSig=sigOf(d)}
 function takeOver(i){const o=over[i],d=draftEdit();if(!o)return;let e=d.find(x=>x.code==o.code);
  if(o.add||!e){e={code:o.code,sem:o.to,grade:null,st:'plan',ap:false};d.push(e)}else e.sem=o.to;
  const first=Math.max(NOW,P.from);for(const x of depsOf(e,d)){if(P.c.some(y=>y.code==x.code&&y.sem==x.sem))continue;
-  for(let u=Math.ceil(Math.max(first,e.sem+1));u<x.sem;u++)if(loadOf(u)+info(x.code).cr<=P.max&&fits(x,u,d)){x.sem=u;break}}
+  for(let u=Math.ceil(Math.max(first,e.sem+1));u<x.sem;u++)if(loadOf(u)+crAt(x.code,u)<=P.max&&fits(x,u,d)){x.sem=u;break}}
  dMsg=`אושרה חריגה: ${name(o.code)} ב${semL(o.to)}`;overIdeas(over.filter((x,j)=>j!=i&&x.add).map(x=>x.code));draw2()}
 function overBox(){const d=draft();if(!over.length||overSig!=sigOf(d))return '';
  return `<div class="box obox"><h3>⚠ אפשרויות עם חריגה מ-${P.max} נק״ז (לא חובה)</h3>${over.map((o,i)=>`<div class="orow"><div><b>${name(o.code)} ב${semL(o.to)}</b> · <span class="warn">${num(o.load)} נק״ז, חריגה של ${num(o.load-P.max)}</span><ul>${o.why.map(w=>`<li>${w}</li>`).join('')}</ul></div><button data-over="${i}">אשר חריגה</button></div>`).join('')}</div>`}
@@ -878,7 +891,7 @@ function fillDraft(fresh){const d=draftEdit();if(fresh)d.length=0;const lab=P.la
  /* a course and its lab (co-requisites) are placed in the same semester */
  const first=Math.max(NOW,P.from),units=[];
  for(const g of todo){const u=units.find(u=>u.some(x=>info(x.code).c.includes(g.code)||info(g.code).c.includes(x.code)));u?u.push(g):units.push([g])}
- const put=(u,strict)=>{const cr=u.reduce((a,g)=>a+info(g.code).cr,0),low=Math.max(...u.map(g=>PROJ.includes(g.code)||g.code.startsWith('GEN')?g.sem:first));
+ const put=(u,strict)=>{const cr=u.reduce((a,g)=>a+crAt(g.code,g.sem),0),low=Math.max(...u.map(g=>PROJ.includes(g.code)||g.code.startsWith('GEN')?g.sem:first));
   for(let s=Math.ceil(low);s<first+20;s++){if((P.off||[]).includes(s)||u.some(g=>!offered(g.code,s))||loadOf(s)+cr>P.max)continue;
    const es=u.map(g=>({code:g.code,sem:s,grade:null,st:'plan',ap:!!g.ap}));d.push(...es);if(!strict||inDraft(()=>es.every(e=>!problems(e).length))){added+=es.length;P.n=Math.max(P.n,s+1);return true}d.splice(-es.length)}return false};
  let rest=units;for(let moved=true;moved&&rest.length;){moved=false;rest=rest.filter(u=>{const ok=put(u,true);if(ok)moved=true;return !ok})}
@@ -886,7 +899,7 @@ function fillDraft(fresh){const d=draftEdit();if(fresh)d.length=0;const lab=P.la
  /* a hand-picked course may now sit before a prerequisite the fill has just placed: move it later */
  const mine=d.filter(e=>e.st=='plan'&&e.sem>=first&&!P.c.some(x=>x.code==e.code&&x.sem==e.sem)),bad=()=>inDraft(()=>d.filter(e=>e.st=='plan'&&e.sem>=first).reduce((n,e)=>n+(problems(e).length?1:0),0));
  for(let i=0,moved=true;moved&&i<4;i++){moved=false;for(const e of mine){if(!inDraft(()=>problems(e).length))continue;
-   const from=e.sem,before=bad(),cr=info(e.code).cr;let ok=false;
+   const from=e.sem,before=bad(),cr=crAt(e.code,e.sem);let ok=false;
    for(let s=Math.ceil(first);s<first+20&&!ok;s++){if(s==from||(P.off||[]).includes(s)||!offered(e.code,s)||loadOf(s)+cr>P.max)continue;e.sem=s;ok=!inDraft(()=>problems(e).length)&&bad()<before}
    if(ok){moved=true;P.n=Math.max(P.n,e.sem+1)}else e.sem=from}}
  overIdeas([...new Set([...lost,...r.left])]);
@@ -934,11 +947,11 @@ function draw2(){calcNow();save();
  $('#rmsg').innerHTML=reserve()>10?'<span class="warn">סה״כ מעל 10 נק״ז</span>':`סה״כ ${reserve()} מתוך 10`;
  /* semesters */
  drawSugg();
- const shown=vis();$('#sems').innerHTML=shown.map((s,num)=>{const es=P.c.map((e,i)=>[e,i]).filter(x=>x[0].sem==s).sort((a,b)=>P.reo?(P.ord?.[a[0].code]??99)-(P.ord?.[b[0].code]??99):0),cr=es.reduce((a,[e])=>a+(rec.includes(e)||e.st=='plan'?info(e.code).cr:0),0),av=gradeAvg(e=>e.sem==s&&e.st!='plan'&&!superseded(e)),av2=gradeAvg(e=>e.sem==s&&e.st=='plan');
+ const shown=vis();$('#sems').innerHTML=shown.map((s,num)=>{const es=P.c.map((e,i)=>[e,i]).filter(x=>x[0].sem==s).sort((a,b)=>P.reo?(P.ord?.[a[0].code]??99)-(P.ord?.[b[0].code]??99):0),cr=es.reduce((a,[e])=>a+(rec.includes(e)||e.st=='plan'?crAt(e.code,e.sem):0),0),av=gradeAvg(e=>e.sem==s&&e.st!='plan'&&!superseded(e)),av2=gradeAvg(e=>e.sem==s&&e.st=='plan');
   return `<div class="sm" data-s="${s}"><h3><span class="sn">${semNo(s,shown)}${s==NOW?' (נוכחי)':''}</span><button class="kebab" data-smenu="${s}" aria-label="אפשרויות סמסטר">⋮</button><span class="sy">${SEMN(s).replace(' קיץ','')}</span><small>${cr} נק״ז${av.w?' · ממוצע '+av.a.toFixed(1):av2.w?' · צפוי '+av2.a.toFixed(1):''}</small></h3>`+es.map(([e,i])=>{const pr=problems(e),co=info(e.code);
    return `<div class="cc ${superseded(e)?'old':passed(e)?'ok':failed(e)?'fail':''}" data-i="${i}" data-c="${e.code}"><div class="top"><span>${name(e.code)}</span><button class="ck" data-cmenu aria-label="אפשרויות קורס">⋮</button></div><div><span dir="ltr">${code2(e.code)}</span> · ${co.cr} נק״ז</div>
    <div class="ctl"><button data-ged>${gradeText(e)} ✎</button></div>${ed&&ed.i==i?editor(e):''}
-   ${superseded(e)?'<div>הוחלף בציון מאוחר יותר, לא נספר</div>':!rec.includes(e)?'<div class="warn">קורס חוזר, בתואר הנק״ז נספרים פעם אחת</div>':failed(e)?'<div class="warn">נכשל</div>':''}${pr.map(p=>`<div class="${p==NOFFER?'soft':'warn'}">⚠ ${p}</div>`).join('')}</div>`}).join('')+(P.sugg||[]).map((g,i)=>g.sem==s&&g.show&&!inPlan(g)?`<div class="cc pend" data-c="${g.code}"><div class="top"><span>${name(g.code)}</span></div><div><span dir="ltr">${code2(g.code)}</span> · ${info(g.code).cr} נק״ז · הצעה, ממתין לאישור</div><div class="ctl"><button class="okb" data-pok="${i}">אשר ✓</button><button data-pno="${i}">✕ לא</button></div></div>`:'').join('')+'</div>'}).join('');
+   ${superseded(e)?'<div>הוחלף בציון מאוחר יותר, לא נספר</div>':!rec.includes(e)?'<div class="warn">קורס חוזר, בתואר הנק״ז נספרים פעם אחת</div>':failed(e)?'<div class="warn">נכשל</div>':''}${pr.map(p=>`<div class="${p==NOFFER?'soft':'warn'}">⚠ ${p}</div>`).join('')}</div>`}).join('')+(P.sugg||[]).map((g,i)=>g.sem==s&&g.show&&!inPlan(g)?`<div class="cc pend" data-c="${g.code}"><div class="top"><span>${name(g.code)}</span></div><div><span dir="ltr">${code2(g.code)}</span> · ${crAt(g.code,g.sem)} נק״ז · הצעה, ממתין לאישור</div><div class="ctl"><button class="okb" data-pok="${i}">אשר ✓</button><button data-pno="${i}">✕ לא</button></div></div>`:'').join('')+'</div>'}).join('');
  trackUI();groupSems();applyTabs();const rb=$('#reo');if(rb)rb.checked=!!P.reo;$('#sems').classList.toggle('reo',!!P.reo);
  /* blocked */
  let h='';
@@ -960,7 +973,7 @@ function draw2(){calcNow();save();
  /* only final grades count as given; everything not yet completed for the degree is what is left.
     A failed course is taken out of the given part: the retake replaces its grade. */
  const base=gradeAvg(e=>e.st!='plan'),rem=Math.max(0,__PR.TOTAL-earned-reserve());let bs=base.s,bw=base.w,failedN=0;
- for(const e of rec)if(e.st!='plan'&&!passed(e)&&base.codes.includes(e.code)){const cr=info(e.code).cr;bs-=e.grade*cr;bw-=cr;failedN++}
+ for(const e of rec)if(e.st!='plan'&&!passed(e)&&base.codes.includes(e.code)){const cr=crAt(e.code,e.sem);bs-=e.grade*cr;bw-=cr;failedN++}
  if(rem){const need=(P.target*(bw+rem)-bs)/rem;$('#tres').innerHTML=(need>100?`<span class="warn">לא ניתן: נדרש ${need.toFixed(1)}</span>`:`צריך ממוצע <b>${need.toFixed(1)}</b>`)+` ב־${rem} הנק״ז שנותרו לתואר, לפי ${bw} נק״ז עם ציון סופי`+(failedN?' (קורס שנכשלת בו נספר בין הנותרים)':'')}else $('#tres').textContent=__PR.TOTAL?'השלמת את כל הנק״ז לתואר':'מלאו נק״ז לתואר בתוכנית הלימודים';
  $('#adds').innerHTML=opt(vis().map(k=>[k,SEMN(k)]),$('#adds').value||NOW+1);
  $('#cat').innerHTML=[...new Set([...Object.keys(S),...Object.keys(P.custom).filter(c=>!c.startsWith('GEN'))])].map(c=>`<option value="${name(c)} | ${fmt(c)}">`).join('')+'<option value="קורס כללי">';
