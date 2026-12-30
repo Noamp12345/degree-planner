@@ -228,7 +228,7 @@ body.semfull #plan,#plan.noprog{display:block}
 @media (min-width:1000px){body.cdside{--side:clamp(360px,34vw,480px);padding-left:var(--side)!important}
  #cdlg{background:none;justify-content:flex-end;padding:0;pointer-events:none}
  #cdlg .csheet{pointer-events:auto;width:clamp(360px,34vw,480px);height:100%;border-radius:0;border-width:0 1px 0 0;box-shadow:4px 0 22px #0003;padding:12px 18px 30px}
- #cdlg .gn{width:150px}#cdlg .glab{width:56px}#cdlg .grow.nx .glab{width:auto}
+ #cdlg .gn{width:150px}#cdlg .glab{width:56px}#cdlg .grow.nx .glab{width:auto}#engdlg{max-width:min(420px,92vw);border:2px solid var(--red,#c0392b);border-radius:14px;padding:18px;background:var(--card,#fff);color:var(--ink,#222)}#engdlg::backdrop{background:rgba(0,0,0,.45)}#engdlg h3{margin:0 0 8px}
  body.cdside #sems .cc[data-c]{opacity:.38}}
 @media (max-width:700px){#wiz{padding:0}#cdlg{padding:0}.csheet{border-radius:0;height:100%;width:100%;padding:10px 12px 90px}.gn{width:132px;font-size:12px}.glab{width:46px;font-size:11px}}
 </style>
@@ -369,17 +369,25 @@ const status=(t,btn)=>{const e=document.querySelector('#sync');if(!e)return;e.te
 const synced=(note)=>status((note||'מסונכרן עם Google Drive ✓')+(stamp&&stamp.at?' · שינוי אחרון '+stamp.by+', '+new Date(stamp.at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):''),'⟳ רענון');
 const call=async(tool,args)=>{const r=await mcp.callTool(DRIVE,tool,args);let p=r&&r.payload!==undefined?r.payload:r;if(typeof p=='string'){try{p=JSON.parse(p)}catch(e){}}return p||{}};
 const parse=d=>{try{const r=JSON.parse(d);return r&&typeof r.json=='string'?r:null}catch(e){return null}};
+/* both devices changed the data: keep the changes of both. meta.snap is the last version they agreed on; without it nothing is dropped */
+function merge(bj,mj,tj){let B=null,M,T;try{B=bj?JSON.parse(bj):null}catch(e){}try{M=JSON.parse(mj);T=JSON.parse(tj)}catch(e){return mj}
+ const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),pick=(b,m,t)=>B?(eq(m,b)?t:m):m===undefined?t:m,obj=v=>v&&typeof v=='object'&&!Array.isArray(v),keys=(...o)=>[...new Set(o.flatMap(x=>x?Object.keys(x):[]))];
+ const byCode=o=>{const r={};for(const e of o&&o.c||[])(r[e.code]=r[e.code]||[]).push(e);return r},b=byCode(B),m=byCode(M),th=byCode(T),out={};
+ for(const k of keys(M,T)){if(k=='c'){out.c=keys(m,th).flatMap(x=>pick(b[x],m[x],th[x])||[]);continue}
+  if(obj(M[k])||obj(T[k])){const o={};for(const s of keys(M[k],T[k])){const v=pick(B&&B[k]?B[k][s]:undefined,(M[k]||{})[s],(T[k]||{})[s]);if(v!==undefined)o[s]=v}out[k]=o;continue}
+  const v=pick(B?B[k]:undefined,M[k],T[k]);if(v!==undefined)out[k]=v}
+ out.n=Math.max(out.n||0,...out.c.map(e=>Math.floor(e.sem)+1));return JSON.stringify(out)}
 async function read(){if(!fileId){const l=await call('search_files',{query:`title = '${TITLE}' and owner = 'me' and trashed = false`,excludeContentSnippets:true,orderBy:'modifiedTime desc'});fileId=l.files&&l.files[0]&&l.files[0].id||null}
  if(!fileId)return null;const f=await call('get_file_metadata',{fileId,excludeContentSnippets:true});if(f.trashed){fileId=null;return read()}etag=f.etag||null;return parse(f.description)}
 function failed_(e){const c=e&&e.code;status(c=='needs_reauth'||c=='server_not_connected'?'Google Drive לא מחובר בחשבון (מחברים בהגדרות המחברים של Claude)':c=='approval_required'?'אין עדיין אישור גישה ל-Google Drive':c=='blocked_by_policy'?'הגישה ל-Google Drive חסומה':'לא הצלחתי להגיע ל-Google Drive; השינויים שמורים במכשיר הזה',c=='approval_required'?'חבר את Google Drive':'נסה שוב')}
 async function flush(){clearTimeout(timer);if(writing||!ready||pending===null)return;writing=true;
  while(pending!==null){const j=pending;pending=null;const at=Date.now();status('שומר ב-Drive…');
   try{if(!fileId){const f=await call('create_file',{title:TITLE,textContent:'קובץ הנתונים של מתכנן התואר. הנתונים בשדה התיאור. לא לשנות ידנית.',contentMimeType:'text/plain',disableConversionToGoogleType:true});fileId=f.id;etag=f.etag}
-   const u=await call('update_file',Object.assign({fileId,description:JSON.stringify({json:j,at,by:device})},etag?{etag}:{}));etag=u.etag||null;meta.base=at;meta.dirty=pending!==null;keep();stamp={at,by:device};synced()}
+   const u=await call('update_file',Object.assign({fileId,description:JSON.stringify({json:j,at,by:device})},etag?{etag}:{}));etag=u.etag||null;meta.base=at;meta.snap=j;meta.dirty=pending!==null;keep();stamp={at,by:device};synced()}
   catch(e){/* maybe the other device wrote first */
    let r=null;try{r=await read()}catch(x){}
-   if(r&&r.at===at){meta.base=at;meta.dirty=pending!==null;keep();stamp=r;synced()}
-   else if(r&&r.at!==meta.base){pending=null;meta={base:r.at,dirty:false};keep();stamp=r;adopt(r.json);synced('נטען שינוי חדש יותר מהמכשיר השני; חזרו על השינוי האחרון')}
+   if(r&&r.at===at){meta.base=at;meta.snap=j;meta.dirty=pending!==null;keep();stamp=r;synced()}
+   else if(r&&r.at!==meta.base){const mg=merge(meta.snap,pending??j,r.json);meta={base:r.at,snap:r.json,dirty:true};keep();stamp=r;adopt(mg);pending=mg;continue}
    else{pending=null;failed_(e)}
    break}}
  writing=false}
@@ -393,7 +401,8 @@ async function pull(){if(!mcp||pulling||writing||pending!==null)return;pulling=t
  try{const r=await read(),first=!ready;ready=true;
   if(r){const mine=sim||JSON.stringify(P);
    if((r.by=='בהקמה'&&local)||(meta.dirty&&r.at===meta.base)){meta.base=r.at;pending=mine;last=mine;pulling=false;box.classList.remove('loading');return flush()}
-   stamp=r;if(first||r.at!==meta.base){const lost=meta.dirty;meta={base:r.at,dirty:false};keep();if(r.json!==mine)adopt(r.json);synced(lost?'נטענה גרסה חדשה יותר מה-Drive':'')}else synced()}
+   stamp=r;if(meta.dirty&&meta.base&&r.at!==meta.base&&r.json!==mine){const mg=merge(meta.snap,mine,r.json);meta={base:r.at,snap:r.json,dirty:true};keep();adopt(mg);pending=mg;pulling=false;box.classList.remove('loading');return flush()}
+   if(first||r.at!==meta.base){meta={base:r.at,snap:r.json,dirty:false};keep();if(r.json!==mine)adopt(r.json);synced()}else{if(!meta.dirty){meta.snap=r.json;keep()}synced()}}
   else{const j=local||meta.dirty?(sim||JSON.stringify(P)):await original();if(j){adopt(j);pending=j;pulling=false;box.classList.remove('loading');return flush()}status('מחובר ל-Google Drive. הקובץ ייווצר בשינוי הראשון')}
  }catch(e){failed_(e)}
  pulling=false;box.classList.remove('loading')}
@@ -416,6 +425,14 @@ const exempt=()=>bguOn()&&!!P.exEng;
 const ENGC=['15315051','36113321','37110351'];
 const isEng=c=>P.engm?.[c]??(ENGC.includes(c)||!!P.custom[c]?.eng);
 const engCount=l=>new Set(l.filter(c=>!(c=='15315051'&&exempt())&&isEng(c))).size;
+/* advanced B must be finished by the end of year 2 (semester 4); returns why it is late in this list, or null */
+const engLate=l=>{if(!bguOn()||exempt()||P.c.some(e=>e.code=='15315051'&&passed(e)))return null;const en=l.filter(e=>e.code=='15315051');if(en.some(e=>e.sem<4&&(passed(e)||e.st=='plan')))return null;
+ const p=en.filter(e=>e.st=='plan').sort((a,b)=>a.sem-b.sem)[0];return p?'הקורס מתוכנן ל'+semL(p.sem):'הקורס לא מופיע בתוכנית'};
+function engAlert(){let box=document.querySelector('#engdlg');const why=!sim&&P.c.some(e=>e.st!='plan')&&engLate(P.c);if(!why){if(box)box.close();return}
+ let seen;try{seen=sessionStorage.getItem('bgu-eng-alert')}catch(e){}if(seen==why||box&&box.open)return;
+ if(!box){box=document.createElement('dialog');box.id='engdlg';document.body.appendChild(box);box.addEventListener('click',e=>{if(e.target.closest('button'))box.close()});
+  box.addEventListener('close',()=>{try{sessionStorage.setItem('bgu-eng-alert',box.dataset.why)}catch(e){}})}
+ box.dataset.why=why;box.innerHTML=`<h3>⚠ התראה אקדמית</h3><p><b>אנגלית מתקדמים ב׳ לא הושלם עד סוף שנה ב׳.</b></p><p>${why}. חובה לסיים את קורסי האנגלית עד סוף סמסטר ד׳.</p><p class="csum">אם יש לך פטור מאנגלית, אפשר לסמן אותו בלשונית ההגדרות.</p><button class="primary">הבנתי</button>`;box.showModal()}
 /* the student may say what kind of course this is; the choice wins over the yearbook tables */
 const myTracks=()=>P.notrack||(typeof __PR!='undefined'&&!__PR.tracks)?[]:[...new Set([P.p1,P.p2])];
 const typeOf=c=>(P.types&&P.types[c])||'';
@@ -458,7 +475,7 @@ function problems(e){const i=info(e.code),out=[];if(e.st!='plan')return out;
  const miss=i.p.filter(p=>S[p]||P.custom[p]).filter(p=>!before(p));if(miss.length&&!e.ap)out.push('חסר קדם: '+miss.map(name).join(', '));
  const co=i.c.filter(p=>S[p]&&!upto(p));if(co.length&&!e.ap)out.push('חסר צמוד: '+co.map(name).join(', '));
  if(e.sem>NOW&&!offered(e.code,e.sem))out.push(NOFFER);
- if(bguOn()&&/^153150[345]1$/.test(e.code)&&e.sem>3)out.push('אנגלית אמורה להסתיים עד סוף סמסטר ד׳');
+ if(bguOn()&&/^153150[345]1$/.test(e.code)&&e.sem>=4)out.push('אנגלית אמורה להסתיים עד סוף סמסטר ד׳');
  return out}
 /* a course that is not in the yearbook and is not a general course: an elective from another department, or a graduate one */
 /* one record per course: the latest result, or the planned entry if there is none */
@@ -881,9 +898,9 @@ function takeOver(i){const o=over[i],d=draftEdit();if(!o)return;let e=d.find(x=>
  dMsg=`אושרה חריגה: ${name(o.code)} ב${semL(o.to)}`;overIdeas(over.filter((x,j)=>j!=i&&x.add).map(x=>x.code));draw2()}
 function overBox(){const d=draft();if(!over.length||overSig!=sigOf(d))return '';
  return `<div class="box obox"><h3>⚠ אפשרויות עם חריגה מ-${P.max} נק״ז (לא חובה)</h3>${over.map((o,i)=>`<div class="orow"><div><b>${name(o.code)} ב${semL(o.to)}</b> · <span class="warn">${num(o.load)} נק״ז, חריגה של ${num(o.load-P.max)}</span><ul>${o.why.map(w=>`<li>${w}</li>`).join('')}</ul></div><button data-over="${i}">אשר חריגה</button></div>`).join('')}</div>`}
-function ackBox(){const d=draft(),sems=[...new Set(d.map(e=>e.sem))].sort((a,b)=>a-b).filter(s=>s>=NOW&&loadOf(s)>P.max);if(!sems.length||ackSig!=sigOf(d))return '';
- return `<div class="box obox ack"><h3>לפני האישור: חריגה ממכסת הנק״ז</h3>${sems.map(s=>`<p><b>${semL(s)}: ${num(loadOf(s))} מתוך ${P.max} נק״ז (חריגה של ${num(loadOf(s)-P.max)})</b></p><ul>${d.filter(e=>e.sem==s).map(e=>{const w=whyOver(e,d);return w.length?`<li>${name(e.code)}: ${w.join(' · ')}</li>`:''}).join('')||'<li>אף קורס בסמסטר הזה לא חייב להיות בו, אפשר לפזר.</li>'}</ul>`).join('')}
-  <p class="csum">חריגה דורשת בדרך כלל אישור מהמחלקה. כדאי לבדוק לפני הרישום.</p><label><input type="checkbox" id="ackc"> הבנתי את המשמעויות ואני מאשר/ת את החריגה</label> <button id="ackok" class="go" disabled>אשר תוכנית</button></div>`}
+function ackBox(){const d=draft(),sems=[...new Set(d.map(e=>e.sem))].sort((a,b)=>a-b).filter(s=>s>=NOW&&loadOf(s)>P.max);const en=engLate(d);if(!sems.length&&!en||ackSig!=sigOf(d))return '';
+ return `<div class="box obox ack"><h3>לפני האישור: ${en?'משמעויות התוכנית':'חריגה ממכסת הנק״ז'}</h3>${en?`<p><b>⚠ התראה אקדמית: אנגלית מתקדמים ב׳ לא מסתיים עד סוף שנה ב׳.</b></p><p>${en}. חובה לסיים את קורסי האנגלית עד סוף סמסטר ד׳.</p>`:''}${sems.map(s=>`<p><b>${semL(s)}: ${num(loadOf(s))} מתוך ${P.max} נק״ז (חריגה של ${num(loadOf(s)-P.max)})</b></p><ul>${d.filter(e=>e.sem==s).map(e=>{const w=whyOver(e,d);return w.length?`<li>${name(e.code)}: ${w.join(' · ')}</li>`:''}).join('')||'<li>אף קורס בסמסטר הזה לא חייב להיות בו, אפשר לפזר.</li>'}</ul>`).join('')}
+  ${sems.length?'<p class="csum">חריגה דורשת בדרך כלל אישור מהמחלקה. כדאי לבדוק לפני הרישום.</p>':''}<label><input type="checkbox" id="ackc"> הבנתי את המשמעויות ואני מאשר/ת את ${en?'התוכנית':'החריגה'}</label> <button id="ackok" class="go" disabled>אשר תוכנית</button></div>`}
 /* keep what was picked by hand and add everything else the degree still needs */
 function fillDraft(fresh){const d=draftEdit();if(fresh)d.length=0;const lab=P.lab,from=P.from,labs=T.flatMap(t=>t.lab||[]);if(d.some(e=>labs.includes(e.code)))P.lab='';P.from=Math.max(NOW,from);
  let r;try{r=inDraft(()=>suggest(true))}finally{P.lab=lab;P.from=from}
@@ -928,7 +945,7 @@ simEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retu
  else if(t.id=='dundo'){delete P.draft;delete P.draftBase;dMsg='השינויים בוטלו.';draw2()}
  else if(t.id=='dsemadd'){P.n++;draw2()}
  else if((t.id=='dok'||t.id=='ackok')&&P.draft){
-  if(t.id=='dok'&&P.draft.some(e=>e.sem>=NOW&&loadOf(e.sem)>P.max)){ackSig=sigOf(P.draft);draw2();simEl.querySelector('.ack').scrollIntoView({block:'center'});return}
+  if(t.id=='dok'&&(P.draft.some(e=>e.sem>=NOW&&loadOf(e.sem)>P.max)||engLate(P.draft))){ackSig=sigOf(P.draft);draw2();simEl.querySelector('.ack').scrollIntoView({block:'center'});return}
   ackSig='';over=[];P.c=[...P.c.filter(x=>!editable(x)),...P.draft];delete P.draft;delete P.draftBase;P.sugg=[];ed=null;dMsg='התוכנית אושרה ומופיעה עכשיו בלשונית הסמסטרים.';draw2()}});
 simEl.addEventListener('toggle',e=>{const k=e.target.dataset.k;if(k)e.target.open?shut.delete(k):shut.add(k)},true);
 simEl.addEventListener('change',e=>{if(e.target.id=='cmpsel'){cmpN=+e.target.value;simDraw()}});
@@ -939,7 +956,7 @@ simEl.addEventListener('pointerdown',e=>{const card=e.target.closest('.dcard,.di
  drag={card,x:e.clientX,y:e.clientY,touch:e.pointerType!='mouse',sim:true};if(drag.touch)drag.timer=setTimeout(dragBegin,350)});
 /* render */
 const opt=(sel,v)=>sel.map(([a,b])=>`<option value="${a}" ${a==v?'selected':''}>${b}</option>`).join('');
-function draw2(){calcNow();save();
+function draw2(){calcNow();save();engAlert();
  const rec=records(),ok=rec.filter(passed),planned=rec.filter(e=>!failed(e)||P.c.some(x=>same(x.code)==same(e.code)&&x.st=='plan'));
  const earned=total(buckets(ok.map(e=>e.code))),plan=total(buckets(planned.map(e=>e.code)));
  const cur=gradeAvg(e=>e.st!='plan'),fc=gradeAvg(()=>true);
