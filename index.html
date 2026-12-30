@@ -394,7 +394,7 @@ async function flush(){clearTimeout(timer);if(writing||!ready||pending===null)re
 const save=()=>{if(sim)return;const j=JSON.stringify(P);try{localStorage.setItem(KEY,j)}catch(e){}
  if(j===last)return;last=j;meta.dirty=true;keep();if(ready){pending=j;clearTimeout(timer);timer=setTimeout(flush,700)}};
 function adopt(j){let d;try{d=JSON.parse(j)}catch(e){return}if(!d||d.v!=1||!Array.isArray(d.c))return;if(d.program&&JSON.stringify(d.program)!==JSON.stringify(P.program)){try{localStorage.setItem(KEY,j)}catch(e){}location.reload();return}d.offer=d.offer||{};d.custom=d.custom||{};last=j;
- if(sim){sim=j;return}P=d;ed=null;back=null;try{localStorage.setItem(KEY,j)}catch(e){}syncForm();draw2()}
+ if(sim){sim=j;return}P=d;ed=null;back=null;forget();try{localStorage.setItem(KEY,j)}catch(e){}syncForm();draw2()}
 async function original(){try{if(origRef){const o=await origRef.get();if(o.exists)return o.data().json}}catch(e){}return null}
 async function pull(){if(!mcp||pulling||writing||pending!==null)return;pulling=true;const box=document.querySelector('#plan');
  if(!ready)status('מתחבר ל-Google Drive… אשרו את הגישה אם תתבקשו');
@@ -426,13 +426,16 @@ const ENGC=['15315051','36113321','37110351'];
 const isEng=c=>P.engm?.[c]??(ENGC.includes(c)||!!P.custom[c]?.eng);
 const engCount=l=>new Set(l.filter(c=>!(c=='15315051'&&exempt())&&isEng(c))).size;
 /* advanced B must be finished by the end of year 2 (semester 4); returns why it is late in this list, or null */
-const engLate=l=>{if(!bguOn()||exempt()||P.c.some(e=>e.code=='15315051'&&passed(e)))return null;const en=l.filter(e=>e.code=='15315051');if(en.some(e=>e.sem<4&&(passed(e)||e.st=='plan')))return null;
+const engLate=l=>{if(!bguOn()||exempt()||P.engOk)return null;const eng=e=>e.code=='15315051',en=l.filter(eng),early=e=>e.sem<4&&(passed(e)||e.st=='plan');
+ /* what matters is the semester it sits in; past semesters are not part of a draft */
+ if(en.some(early)||P.c.some(e=>eng(e)&&e.sem<NOW&&early(e)))return null;
+ const done=[...P.c,...l].filter(e=>eng(e)&&passed(e)).sort((a,b)=>a.sem-b.sem)[0];if(done)return 'הקורס מופיע ב'+semL(done.sem);
  const p=en.filter(e=>e.st=='plan').sort((a,b)=>a.sem-b.sem)[0];return p?'הקורס מתוכנן ל'+semL(p.sem):'הקורס לא מופיע בתוכנית'};
-function engAlert(){let box=document.querySelector('#engdlg');const why=!sim&&P.c.some(e=>e.st!='plan')&&engLate(P.c);if(!why){if(box)box.close();return}
+function engAlert(){let box=document.querySelector('#engdlg');const why=P.c.some(e=>e.st!='plan')&&engLate(P.c);if(!why){if(box)box.close();try{sessionStorage.removeItem('bgu-eng-alert')}catch(e){}return}
  let seen;try{seen=sessionStorage.getItem('bgu-eng-alert')}catch(e){}if(seen==why||box&&box.open)return;
- if(!box){box=document.createElement('dialog');box.id='engdlg';document.body.appendChild(box);box.addEventListener('click',e=>{if(e.target.closest('button'))box.close()});
-  box.addEventListener('close',()=>{try{sessionStorage.setItem('bgu-eng-alert',box.dataset.why)}catch(e){}})}
- box.dataset.why=why;box.innerHTML=`<h3>⚠ התראה אקדמית</h3><p><b>אנגלית מתקדמים ב׳ לא הושלם עד סוף שנה ב׳.</b></p><p>${why}. חובה לסיים את קורסי האנגלית עד סוף סמסטר ד׳.</p><p class="csum">אם יש לך פטור מאנגלית, אפשר לסמן אותו בלשונית ההגדרות.</p><button class="primary">הבנתי</button>`;box.showModal()}
+ if(!box){box=document.createElement('dialog');box.id='engdlg';document.body.appendChild(box);box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;box.close();if('engok' in b.dataset){P.engOk=true;syncForm();draw2()}});
+  box.addEventListener('close',()=>{if(!engLate(P.c))return;try{sessionStorage.setItem('bgu-eng-alert',box.dataset.why)}catch(e){}})}
+ box.dataset.why=why;box.innerHTML=`<h3>⚠ התראה אקדמית</h3><p><b>אנגלית מתקדמים ב׳ לא הושלם עד סוף שנה ב׳.</b></p><p>${why}. חובה לסיים את קורסי האנגלית עד סוף סמסטר ד׳.</p><p class="csum">אם יש לך פטור מאנגלית, אפשר לסמן אותו בלשונית ההגדרות.</p><button class="primary">הבנתי</button> <button data-engok>יש לי אישור חריג, להסיר את ההתראה</button>`;box.showModal()}
 /* the student may say what kind of course this is; the choice wins over the yearbook tables */
 const myTracks=()=>P.notrack||(typeof __PR!='undefined'&&!__PR.tracks)?[]:[...new Set([P.p1,P.p2])];
 const typeOf=c=>(P.types&&P.types[c])||'';
@@ -475,7 +478,7 @@ function problems(e){const i=info(e.code),out=[];if(e.st!='plan')return out;
  const miss=i.p.filter(p=>S[p]||P.custom[p]).filter(p=>!before(p));if(miss.length&&!e.ap)out.push('חסר קדם: '+miss.map(name).join(', '));
  const co=i.c.filter(p=>S[p]&&!upto(p));if(co.length&&!e.ap)out.push('חסר צמוד: '+co.map(name).join(', '));
  if(e.sem>NOW&&!offered(e.code,e.sem))out.push(NOFFER);
- if(bguOn()&&/^153150[345]1$/.test(e.code)&&e.sem>=4)out.push('אנגלית אמורה להסתיים עד סוף סמסטר ד׳');
+ if(bguOn()&&!P.engOk&&/^153150[345]1$/.test(e.code)&&e.sem>=4)out.push('אנגלית אמורה להסתיים עד סוף סמסטר ד׳');
  return out}
 /* a course that is not in the yearbook and is not a general course: an elective from another department, or a graduate one */
 /* one record per course: the latest result, or the planned entry if there is none */
@@ -899,7 +902,7 @@ function takeOver(i){const o=over[i],d=draftEdit();if(!o)return;let e=d.find(x=>
 function overBox(){const d=draft();if(!over.length||overSig!=sigOf(d))return '';
  return `<div class="box obox"><h3>⚠ אפשרויות עם חריגה מ-${P.max} נק״ז (לא חובה)</h3>${over.map((o,i)=>`<div class="orow"><div><b>${name(o.code)} ב${semL(o.to)}</b> · <span class="warn">${num(o.load)} נק״ז, חריגה של ${num(o.load-P.max)}</span><ul>${o.why.map(w=>`<li>${w}</li>`).join('')}</ul></div><button data-over="${i}">אשר חריגה</button></div>`).join('')}</div>`}
 function ackBox(){const d=draft(),sems=[...new Set(d.map(e=>e.sem))].sort((a,b)=>a-b).filter(s=>s>=NOW&&loadOf(s)>P.max);const en=engLate(d);if(!sems.length&&!en||ackSig!=sigOf(d))return '';
- return `<div class="box obox ack"><h3>לפני האישור: ${en?'משמעויות התוכנית':'חריגה ממכסת הנק״ז'}</h3>${en?`<p><b>⚠ התראה אקדמית: אנגלית מתקדמים ב׳ לא מסתיים עד סוף שנה ב׳.</b></p><p>${en}. חובה לסיים את קורסי האנגלית עד סוף סמסטר ד׳.</p>`:''}${sems.map(s=>`<p><b>${semL(s)}: ${num(loadOf(s))} מתוך ${P.max} נק״ז (חריגה של ${num(loadOf(s)-P.max)})</b></p><ul>${d.filter(e=>e.sem==s).map(e=>{const w=whyOver(e,d);return w.length?`<li>${name(e.code)}: ${w.join(' · ')}</li>`:''}).join('')||'<li>אף קורס בסמסטר הזה לא חייב להיות בו, אפשר לפזר.</li>'}</ul>`).join('')}
+ return `<div class="box obox ack"><h3>לפני האישור: ${en?'משמעויות התוכנית':'חריגה ממכסת הנק״ז'}</h3>${en?`<p><b>⚠ התראה אקדמית: אנגלית מתקדמים ב׳ לא מסתיים עד סוף שנה ב׳.</b></p><p>${en}. חובה לסיים את קורסי האנגלית עד סוף סמסטר ד׳.</p><p><button data-engok>יש לי אישור חריג, להסיר את ההתראה</button></p>`:''}${sems.map(s=>`<p><b>${semL(s)}: ${num(loadOf(s))} מתוך ${P.max} נק״ז (חריגה של ${num(loadOf(s)-P.max)})</b></p><ul>${d.filter(e=>e.sem==s).map(e=>{const w=whyOver(e,d);return w.length?`<li>${name(e.code)}: ${w.join(' · ')}</li>`:''}).join('')||'<li>אף קורס בסמסטר הזה לא חייב להיות בו, אפשר לפזר.</li>'}</ul>`).join('')}
   ${sems.length?'<p class="csum">חריגה דורשת בדרך כלל אישור מהמחלקה. כדאי לבדוק לפני הרישום.</p>':''}<label><input type="checkbox" id="ackc"> הבנתי את המשמעויות ואני מאשר/ת את ${en?'התוכנית':'החריגה'}</label> <button id="ackok" class="go" disabled>אשר תוכנית</button></div>`}
 /* keep what was picked by hand and add everything else the degree still needs */
 function fillDraft(fresh){const d=draftEdit();if(fresh)d.length=0;const lab=P.lab,from=P.from,labs=T.flatMap(t=>t.lab||[]);if(d.some(e=>labs.includes(e.code)))P.lab='';P.from=Math.max(NOW,from);
@@ -944,6 +947,7 @@ simEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retu
  else if('ddel' in d){draftEdit().splice(+d.ddel,1);dMsg='';draw2()}
  else if(t.id=='dundo'){delete P.draft;delete P.draftBase;dMsg='השינויים בוטלו.';draw2()}
  else if(t.id=='dsemadd'){P.n++;draw2()}
+ else if('engok' in d){P.engOk=true;syncForm();draw2()}
  else if((t.id=='dok'||t.id=='ackok')&&P.draft){
   if(t.id=='dok'&&(P.draft.some(e=>e.sem>=NOW&&loadOf(e.sem)>P.max)||engLate(P.draft))){ackSig=sigOf(P.draft);draw2();simEl.querySelector('.ack').scrollIntoView({block:'center'});return}
   ackSig='';over=[];P.c=[...P.c.filter(x=>!editable(x)),...P.draft];delete P.draft;delete P.draftBase;P.sugg=[];ed=null;dMsg='התוכנית אושרה ומופיעה עכשיו בלשונית הסמסטרים.';draw2()}});
@@ -956,7 +960,13 @@ simEl.addEventListener('pointerdown',e=>{const card=e.target.closest('.dcard,.di
  drag={card,x:e.clientX,y:e.clientY,touch:e.pointerType!='mouse',sim:true};if(drag.touch)drag.timer=setTimeout(dragBegin,350)});
 /* render */
 const opt=(sel,v)=>sel.map(([a,b])=>`<option value="${a}" ${a==v?'selected':''}>${b}</option>`).join('');
-function draw2(){calcNow();save();engAlert();
+/* Ctrl+Z: every redraw after a change remembers the state before it */
+let hist=[],curState=null;
+const track=()=>{const j=JSON.stringify(P);if(curState!==null&&j!==curState){hist.push(curState);if(hist.length>60)hist.shift()}curState=j};
+const forget=()=>{hist=[];curState=null};
+function undoLast(){if(JSON.stringify(P)!==curState)track();const j=hist.pop();if(!j)return;P=JSON.parse(j);curState=j;ed=null;back=null;syncForm();draw2();curState=JSON.stringify(P)}
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey||e.code!='KeyZ'||e.target.closest?.('textarea,input:not([type=checkbox]):not([type=radio]),[contenteditable]'))return;e.preventDefault();undoLast()});
+function draw2(){calcNow();save();track();engAlert();
  const rec=records(),ok=rec.filter(passed),planned=rec.filter(e=>!failed(e)||P.c.some(x=>same(x.code)==same(e.code)&&x.st=='plan'));
  const earned=total(buckets(ok.map(e=>e.code))),plan=total(buckets(planned.map(e=>e.code)));
  const cur=gradeAvg(e=>e.st!='plan'),fc=gradeAvg(()=>true);
@@ -1150,11 +1160,11 @@ $('#zfull').onclick=()=>{const on=document.body.classList.toggle('semfull');$('#
 addEventListener('keydown',e=>{if(e.key=='Escape'&&document.body.classList.contains('semfull'))$('#zfull').click()});
 $('#sems').addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();setZoom(zoom+(e.deltaY<0?10:-10))},{passive:false});
 setZoom(zoom);
-$('#sim').onchange=e=>{const on=e.target.checked;
+$('#sim').onchange=e=>{const on=e.target.checked;forget();
  if(on){save();sim=JSON.stringify(P)}else if(sim){P=JSON.parse(sim);sim=null}
  ed=null;back=null;$('#undo').hidden=true;$('#smsg').innerHTML='';$('#n_msg').innerHTML='';$('#plan').classList.toggle('sim',on);
  $('#simmsg').textContent=on?'מצב סימולציה: אפשר לשחק חופשי. כשתכבו, הכול יחזור למה שהיה.':'';syncForm();draw2()};
-syncForm();draw2();
+syncForm();draw2();curState=JSON.stringify(P);
 $('#mapView').hidden=true;
 /* ---- import a grade sheet: read it, keep the latest sitting of each course, let the student check, then enter ---- */
 function setStart(y){const shift=(P.start-y)*2;if(!shift)return;P.summer=(P.summer||[]).map(k=>k+shift).filter(k=>k>0);P.names=Object.fromEntries(Object.entries(P.names||{}).map(([k,v])=>[+k+shift,v]));P.c.forEach(e=>e.sem=Math.max(0,e.sem+shift));const o={};for(const k in P.offer)o[Math.max(0,+k+shift)]=P.offer[k];P.offer=o;P.off=(P.off||[]).map(k=>k+shift).filter(k=>k>=0);P.sugg=[];P.start=y;P.n=Math.max(10,1+Math.max(0,...P.c.map(e=>e.sem)));calcNow();P.from=NOW+1}
@@ -1251,7 +1261,7 @@ const stepList=()=>[
 const state=s=>s.done()?'done':P.chk?.[s.k]=='skip'?'skip':'';
 function form(id){const y=YEARS.map(y=>[y,/\(/.test(HEB[y])?HEB[y]:HEB[y]+' ('+y+'/'+String(y+1).slice(2)+')']);
  return `<div class="frm pfrm"><label>התחלתי ללמוד ב־<select data-b="start">${opt(y,P.start)}</select></label>${T.length?`<label><input type="checkbox" data-b="notrack" ${P.notrack?'checked':''}> עדיין בלי מסלול (נבחר בשנה ג׳)</label>`:''}${T.length&&!P.notrack?`<label>מסלול א׳ <select data-b="p1">${opt(trs(),P.p1)}</select></label><label>מסלול ב׳ <select data-b="p2">${opt(trs(),P.p2)}</select></label>`:''}</div>
- <div class="frm pfrm">${$('#progbox')?`<label><input type="checkbox" data-b="bgu" ${P.bgu?'checked':''}> אני לומד באוניברסיטת בן-גוריון</label>`:''}${bguOn()?`<label><input type="checkbox" data-b="exEng" ${P.exEng?'checked':''}> יש לי פטור מאנגלית (לא צריך ״מתקדמים ב׳״)</label>`:''}</div>`}
+ <div class="frm pfrm">${$('#progbox')?`<label><input type="checkbox" data-b="bgu" ${P.bgu?'checked':''}> אני לומד באוניברסיטת בן-גוריון</label>`:''}${bguOn()?`<label><input type="checkbox" data-b="exEng" ${P.exEng?'checked':''}> יש לי פטור מאנגלית (לא צריך ״מתקדמים ב׳״)</label>`:''}${bguOn()&&!P.exEng?`<label><input type="checkbox" data-b="engOk" ${P.engOk?'checked':''}> יש לי אישור חריג לסיים אנגלית אחרי שנה ב׳ (בלי התראה)</label>`:''}</div>`}
 function setBasic(el){const k=el.dataset.b;
  if(k=='start'){setStart(+el.value);P.start=+el.value;calcNow();P.from=P.c.some(e=>e.sem==NOW)?NOW+1:NOW}
  else P[k]=el.type=='checkbox'?el.checked:+el.value;
@@ -1259,7 +1269,7 @@ function setBasic(el){const k=el.dataset.b;
 let msg='',sig='';
 function paint(force){const L=stepList(),n=L.filter(s=>state(s)).length,cur=L.find(s=>!state(s));
  const mini=$('#chkmini'),prof=$('#profile');
- const now=JSON.stringify([L.map(state),P.start,P.p1,P.p2,P.notrack,P.exEng,P.bgu,T.length,msg,ov.hidden]);if(!force&&now==sig)return;sig=now;
+ const now=JSON.stringify([L.map(state),P.start,P.p1,P.p2,P.notrack,P.exEng,P.engOk,P.bgu,T.length,msg,ov.hidden]);if(!force&&now==sig)return;sig=now;
  if(mini)mini.innerHTML=`<b>📋 צ׳ק-ליסט התחלה: ${n} מתוך ${L.length}</b><button data-copen>${n<L.length?'המשך':'פתיחה'}</button>`;
  if(prof)prof.innerHTML='<h3>פרטים בסיסיים</h3>'+form('set');
  if(ov.hidden)return;
