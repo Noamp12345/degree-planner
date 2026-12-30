@@ -433,9 +433,9 @@ const engLate=l=>{if(!bguOn()||exempt()||P.engOk)return null;const eng=e=>e.code
  const p=en.filter(e=>e.st=='plan').sort((a,b)=>a.sem-b.sem)[0];return p?'הקורס מתוכנן ל'+semL(p.sem):'הקורס לא מופיע בתוכנית'};
 function engAlert(){let box=document.querySelector('#engdlg');const why=P.c.some(e=>e.st!='plan')&&engLate(P.c);if(!why){if(box)box.close();try{sessionStorage.removeItem('bgu-eng-alert')}catch(e){}return}
  let seen;try{seen=sessionStorage.getItem('bgu-eng-alert')}catch(e){}if(seen==why||box&&box.open)return;
- if(!box){box=document.createElement('dialog');box.id='engdlg';document.body.appendChild(box);box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;box.close();if('engok' in b.dataset){P.engOk=true;syncForm();draw2()}});
+ if(!box){box=document.createElement('dialog');box.id='engdlg';document.body.appendChild(box);box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;box.close();if('engok' in b.dataset){P.engOk=true;syncForm();draw2()}else if('engundo' in b.dataset)undoLast()});
   box.addEventListener('close',()=>{if(!engLate(P.c))return;try{sessionStorage.setItem('bgu-eng-alert',box.dataset.why)}catch(e){}})}
- box.dataset.why=why;box.innerHTML=`<h3>⚠ התראה אקדמית</h3><p><b>אנגלית מתקדמים ב׳ לא הושלם עד סוף שנה ב׳.</b></p><p>${why}. חובה לסיים את קורסי האנגלית עד סוף סמסטר ד׳.</p><p class="csum">אם יש לך פטור מאנגלית, אפשר לסמן אותו בלשונית ההגדרות.</p><button class="primary">הבנתי</button> <button data-engok>יש לי אישור חריג, להסיר את ההתראה</button>`;box.showModal()}
+ box.dataset.why=why;box.innerHTML=`<h3>⚠ התראה אקדמית</h3><p><b>אנגלית מתקדמים ב׳ לא הושלם עד סוף שנה ב׳.</b></p><p>${why}. חובה לסיים את קורסי האנגלית עד סוף סמסטר ד׳.</p><p class="csum">אם יש לך פטור מאנגלית, אפשר לסמן אותו בלשונית ההגדרות.</p><button class="primary">הבנתי</button> <button data-engok>יש לי אישור חריג, להסיר את ההתראה</button>${hist.length?' <button data-engundo>ביטול הפעולה</button>':''}`;box.showModal()}
 /* the student may say what kind of course this is; the choice wins over the yearbook tables */
 const myTracks=()=>P.notrack||(typeof __PR!='undefined'&&!__PR.tracks)?[]:[...new Set([P.p1,P.p2])];
 const typeOf=c=>(P.types&&P.types[c])||'';
@@ -903,7 +903,7 @@ function overBox(){const d=draft();if(!over.length||overSig!=sigOf(d))return '';
  return `<div class="box obox"><h3>⚠ אפשרויות עם חריגה מ-${P.max} נק״ז (לא חובה)</h3>${over.map((o,i)=>`<div class="orow"><div><b>${name(o.code)} ב${semL(o.to)}</b> · <span class="warn">${num(o.load)} נק״ז, חריגה של ${num(o.load-P.max)}</span><ul>${o.why.map(w=>`<li>${w}</li>`).join('')}</ul></div><button data-over="${i}">אשר חריגה</button></div>`).join('')}</div>`}
 function ackBox(){const d=draft(),sems=[...new Set(d.map(e=>e.sem))].sort((a,b)=>a-b).filter(s=>s>=NOW&&loadOf(s)>P.max);const en=engLate(d);if(!sems.length&&!en||ackSig!=sigOf(d))return '';
  return `<div class="box obox ack"><h3>לפני האישור: ${en?'משמעויות התוכנית':'חריגה ממכסת הנק״ז'}</h3>${en?`<p><b>⚠ התראה אקדמית: אנגלית מתקדמים ב׳ לא מסתיים עד סוף שנה ב׳.</b></p><p>${en}. חובה לסיים את קורסי האנגלית עד סוף סמסטר ד׳.</p><p><button data-engok>יש לי אישור חריג, להסיר את ההתראה</button></p>`:''}${sems.map(s=>`<p><b>${semL(s)}: ${num(loadOf(s))} מתוך ${P.max} נק״ז (חריגה של ${num(loadOf(s)-P.max)})</b></p><ul>${d.filter(e=>e.sem==s).map(e=>{const w=whyOver(e,d);return w.length?`<li>${name(e.code)}: ${w.join(' · ')}</li>`:''}).join('')||'<li>אף קורס בסמסטר הזה לא חייב להיות בו, אפשר לפזר.</li>'}</ul>`).join('')}
-  ${sems.length?'<p class="csum">חריגה דורשת בדרך כלל אישור מהמחלקה. כדאי לבדוק לפני הרישום.</p>':''}<label><input type="checkbox" id="ackc"> הבנתי את המשמעויות ואני מאשר/ת את ${en?'התוכנית':'החריגה'}</label> <button id="ackok" class="go" disabled>אשר תוכנית</button></div>`}
+  ${sems.length?'<p class="csum">חריגה דורשת בדרך כלל אישור מהמחלקה. כדאי לבדוק לפני הרישום.</p>':''}<label><input type="checkbox" id="ackc"> הבנתי את המשמעויות ואני מאשר/ת את ${en?'התוכנית':'החריגה'}</label> <button id="ackok" class="go" disabled>אשר תוכנית</button> <button data-ackno>ביטול</button></div>`}
 /* keep what was picked by hand and add everything else the degree still needs */
 function fillDraft(fresh){const d=draftEdit();if(fresh)d.length=0;const lab=P.lab,from=P.from,labs=T.flatMap(t=>t.lab||[]);if(d.some(e=>labs.includes(e.code)))P.lab='';P.from=Math.max(NOW,from);
  let r;try{r=inDraft(()=>suggest(true))}finally{P.lab=lab;P.from=from}
@@ -947,6 +947,7 @@ simEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retu
  else if('ddel' in d){draftEdit().splice(+d.ddel,1);dMsg='';draw2()}
  else if(t.id=='dundo'){delete P.draft;delete P.draftBase;dMsg='השינויים בוטלו.';draw2()}
  else if(t.id=='dsemadd'){P.n++;draw2()}
+ else if('ackno' in d){ackSig='';draw2()}
  else if('engok' in d){P.engOk=true;syncForm();draw2()}
  else if((t.id=='dok'||t.id=='ackok')&&P.draft){
   if(t.id=='dok'&&(P.draft.some(e=>e.sem>=NOW&&loadOf(e.sem)>P.max)||engLate(P.draft))){ackSig=sigOf(P.draft);draw2();simEl.querySelector('.ack').scrollIntoView({block:'center'});return}
