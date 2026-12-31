@@ -455,11 +455,11 @@ const code2=c=>c.startsWith('GEN')?'':fmt(c);
 const passed=e=>e.st=='bin'||(e.st=='done'&&(e.grade==null||e.grade>=P.pass));
 const failed=e=>e.st=='binf'||(e.st=='done'&&e.grade!=null&&e.grade<P.pass);
 let ed=null;
-const gradeText=e=>e.st=='bin'?'בינ׳: עבר':e.st=='binf'?'בינ׳: לא עבר':e.st=='done'&&e.grade!=null?String(e.grade):e.grade!=null?'צפוי: '+e.grade:'הוסף ציון';
+const gradeText=e=>e.st=='bin'?'בינ׳: עבר':e.st=='binf'?'נכשל':e.st=='done'&&e.grade!=null?String(e.grade):e.grade!=null?'צפוי: '+e.grade:'הוסף ציון';
 function editor(e){const tab=(k,t)=>`<button data-tabg="${k}" class="${ed.type==k?'on':''}">${t}</button>`;
  return `<div class="pop">${e.code.startsWith('GEN')?`<div class="row"><input data-nm maxlength="60" value="${P.custom[e.code]?clean(P.custom[e.code].n):''}" placeholder="שם הקורס" style="width:100%"></div>`:''}<div class="row">${tab('num','מספרי')}${tab('bin','בינארי')}${tab('none','ללא ציון')}</div>`+
  (ed.type=='num'?`<div class="row"><input type="number" data-gv min="0" max="100" value="${e.grade??''}" placeholder="ציון"><button data-save class="on">שמרו</button></div><label><input type="checkbox" data-exp ${e.st=='plan'&&e.grade!=null?'checked':''}> ציון צפוי בלבד</label>`:
-  ed.type=='bin'?`<div class="row"><button data-bin="bin" class="${e.st=='bin'?'on':''}">עבר</button><button data-bin="binf" class="${e.st=='binf'?'on':''}">לא עבר</button></div>`:
+  ed.type=='bin'?(failed(e)?'<p class="csum">אפשר לסמן בינארי רק בקורס שעברת.</p>':`<div class="row"><button data-bin="bin" class="${e.st=='bin'?'on':''}">עבר (בינארי)</button></div>`):
   `<div class="row"><button data-save class="on">שמרו ללא ציון</button></div>`)+
  (e.st!='plan'||e.grade!=null?'<button data-rmg class="link">🗑 הסרת הציון</button>':'')+'</div>'}
 const offered=(code,s)=>{const o=P.offer&&P.offer[s]&&P.offer[s][code];if(o!==undefined)return o;if(s%1)return true;const i=info(code);return (!i.s||i.s.includes(s%2?'B':'A'))&&Math.floor(s/2)>=(i.year||0)};
@@ -657,7 +657,7 @@ function detailView(c){const w=where(c),i=info(c),e=w.e,sems=vis(),ok=!reqsOf(c)
   const types=[['',`לפי השנתון (${auto})`],['mand','קורס חובה'],['core','ליבה'],...ks.map(k=>['t'+k,'חובת מסלול: '+T[k].name]),['elec','בחירה'],['lab','מעבדה'],['proj','פרויקט'],['gen','כללי']].filter(x=>!gn||!['core','lab','proj'].includes(x[0]));
   h+=`<label class="crow1">סוג הקורס <select id="cdtype">${types.map(([v,t])=>`<option value="${v}" ${typeOf(c)==v?'selected':''}>${t}</option>`).join('')}</select></label>`}
  if(bguOn()&&!c.startsWith('GEN')&&c!='15315051')h+=`<label class="crow1"><input type="checkbox" data-ceng ${isEng(c)?'checked':''}> הקורס ניתן באנגלית</label>`;
- if(e)h+=`<div class="gbox"><span>ציון: <b>${e.st=='bin'?'עבר (בינארי)':e.st=='binf'?'לא עבר (בינארי)':e.grade!=null?(e.st=='plan'?'צפוי ':'')+e.grade:'ללא ציון'}</b></span><span><input type="number" id="cdg" min="0" max="100" placeholder="ציון" value="${e.grade??''}"><button data-cg>שמירה</button><button data-cbin>עבר בינארי</button>${e.st!='plan'||e.grade!=null?'<button data-cclr>ללא ציון</button>':''}</span></div>
+ if(e)h+=`<div class="gbox"><span>ציון: <b>${e.st=='bin'?'עבר (בינארי)':e.st=='binf'?'נכשל':e.grade!=null?(e.st=='plan'?'צפוי ':'')+e.grade:'ללא ציון'}</b></span><span><input type="number" id="cdg" min="0" max="100" placeholder="ציון" value="${e.grade??''}"><button data-cg>שמירה</button>${failed(e)?'':'<button data-cbin>עבר בינארי</button>'}${e.st!='plan'||e.grade!=null?'<button data-cclr>ללא ציון</button>':''}</span></div>
   <button class="danger" data-crm>🗑 ${cdSure?'בטוח? לחצו שוב':'הסר מהתוכנית'}</button><h3>העברה לסמסטר</h3><select id="cdmove">${opts(e.sem)}</select>`;
  else h+=`<h3>הוספה לתוכנית</h3><div class="crow1"><select id="cdsem">${opts(sems.find(k=>k>NOW&&offered(c,k))??sems[sems.length-1])}</select><button class="primary" data-cadd>הוסף</button></div>`;
  h+=list('דרישות קדם',reqsOf(c).filter(x=>!x[1]).map(req))+list('קורסים צמודים',reqsOf(c).filter(x=>x[1]).map(req))+list('חוסם ישירות',deps.map(k=>item(k)))+avh;
@@ -1057,7 +1057,7 @@ function courseItems(x){const done=x.st!='plan',i=()=>P.c.indexOf(x),upd=fn=>()=
  const fix=done||x.code.startsWith('GEN')?[]:!offered(x.code,x.sem)?[{t:'הקורס כן נפתח בסמסטר הזה',ic:'sun',key:'offer',warn:1,fn:offer(true)}]:forced?[{t:'ביטול: ״נפתח בסמסטר הזה״',ic:'x',key:'unoffer',warn:1,fn:offer(false)}]:[];
  const pre=done?[]:x.ap?[{t:'ביטול: ״הקדם תקין״',ic:'x',key:'unpre',warn:1,fn:upd(()=>{x.ap=false})}]:problems(x).some(p=>p!=NOFFER)?[{t:'הקדם תקין (יש לי אישור)',ic:'check',key:'pre',warn:1,fn:upd(()=>{x.ap=true})}]:[];
  return [...pre,...fix,done?{t:'ביטול הסימון',ic:'check',key:'undone',fn:upd(()=>{x.st='plan';x.grade=null;ed=null})}:{t:'סימון כהושלם',ic:'check',key:'done',fn:upd(()=>{x.st='done';ed=null})},
-  {t:'עדכון ציון',ic:'edit',key:'grade',fn:()=>{ed={i:i(),type:x.st=='bin'||x.st=='binf'?'bin':'num'};draw2();$(`.cc[data-i="${ed.i}"] [data-gv]`)?.focus()}},
+  {t:'עדכון ציון',ic:'edit',key:'grade',fn:()=>{ed={i:i(),type:x.st=='bin'?'bin':'num'};draw2();$(`.cc[data-i="${ed.i}"] [data-gv]`)?.focus()}},
   {t:'סימון כנכשל',ic:'x',key:'fail',fn:upd(()=>{x.st='binf';x.grade=null;ed=null})},
   {t:'העברה לסמסטר',ic:'move',key:'move',sub:()=>vis().filter(k=>k!=x.sem).map(k=>({t:semNo(k)+' · '+SEMN(k),ic:k%1?'sun':'move',key:'to'+k,fn:upd(()=>{x.sem=k;ed=null})}))},
   {t:'פרטי הקורס',ic:'info',key:'info',fn:()=>cdOpen(x.code)},{sep:1},
@@ -1086,7 +1086,7 @@ $('#sems').onclick=ev=>{const t=ev.target.closest('button'),card=ev.target.close
  if('pok' in q){accept(P.sugg[+q.pok]);return draw2()}
  if('pno' in q){P.sugg[+q.pno].show=false;return draw2()}
  if(!card)return;const i=+card.dataset.i,x=P.c[i],d=t.dataset;
- if('ged' in d){ed=ed&&ed.i==i?null:{i,type:x.st=='bin'||x.st=='binf'?'bin':'num'}}
+ if('ged' in d){ed=ed&&ed.i==i?null:{i,type:x.st=='bin'?'bin':'num'}}
  else if(d.tabg)ed.type=d.tabg;
  else if(d.bin){x.st=d.bin;x.grade=null;ed=null}
  else if('rmg' in d){x.st='plan';x.grade=null;ed=null}
